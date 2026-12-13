@@ -260,7 +260,7 @@ mod tests {
     }
     #[test]
     fn requires_explicit_minimum_schema() {
-        let error = import_portfolio(b"asset_id,latitude,longitude\n", ImportOptions::default()).unwrap_err();
+        let error = import_portfolio(&b"asset_id,latitude,longitude\\n"[..], ImportOptions::default()).unwrap_err();
         assert!(matches!(error, ImportError::MissingRequiredHeader(_)));
     }
     #[test]
