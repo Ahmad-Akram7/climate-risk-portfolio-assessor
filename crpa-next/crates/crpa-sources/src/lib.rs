@@ -312,3 +312,312 @@ mod tests {
         assert!(query.validate().is_err());
     }
 }
+
+
+/// NASA POWER daily meteorological parameters supported by the first adapter.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum PowerParameter {
+    Temperature2m,
+    Temperature2mMax,
+    Temperature2mMin,
+    PrecipitationCorrected,
+    WindSpeed10m,
+    RelativeHumidity2m,
+}
+
+impl PowerParameter {
+    fn api_name(self) -> &'static str {
+        match self {
+            Self::Temperature2m => "T2M",
+            Self::Temperature2mMax => "T2M_MAX",
+            Self::Temperature2mMin => "T2M_MIN",
+            Self::PrecipitationCorrected => "PRECTOTCORR",
+            Self::WindSpeed10m => "WS10M",
+            Self::RelativeHumidity2m => "RH2M",
+        }
+    }
+}
+
+/// Daily point query for NASA POWER. Dates are UTC calendar dates in YYYYMMDD form.
+#[derive(Debug, Clone, PartialEq)]
+pub struct PowerDailyQuery {
+    pub location: GeoPoint,
+    pub start_date: String,
+    pub end_date: String,
+    pub parameters: Vec<PowerParameter>,
+}
+
+impl PowerDailyQuery {
+    pub fn validate(&self) -> Result<(), SourceError> {
+        if !valid_power_date(&self.start_date) || !valid_power_date(&self.end_date) {
+            return Err(SourceError::InvalidQuery(
+                "NASA POWER dates must use YYYYMMDD".into(),
+            ));
+        }
+        if self.start_date > self.end_date {
+            return Err(SourceError::InvalidQuery(
+                "NASA POWER start_date must not follow end_date".into(),
+            ));
+        }
+        if self.parameters.is_empty() || self.parameters.len() > 20 {
+            return Err(SourceError::InvalidQuery(
+                "NASA POWER requires between 1 and 20 parameters".into(),
+            ));
+        }
+        let mut seen = std::collections::HashSet::new();
+        if self.parameters.iter().any(|p| !seen.insert(p.api_name())) {
+            return Err(SourceError::InvalidQuery(
+                "NASA POWER parameter list contains duplicates".into(),
+            ));
+        }
+        Ok(())
+    }
+}
+
+fn valid_power_date(value: &str) -> bool {
+    let bytes = value.as_bytes();
+    if bytes.len() != 8 || !bytes.iter().all(u8::is_ascii_digit) {
+        return false;
+    }
+    let month = value[4..6].parse::<u8>().ok();
+    let day = value[6..8].parse::<u8>().ok();
+    match (month, day) {
+        (Some(1 | 3 | 5 | 7 | 8 | 10 | 12), Some(1..=31)) => true,
+        (Some(4 | 6 | 9 | 11), Some(1..=30)) => true,
+        (Some(2), Some(1..=29)) => true,
+        _ => false,
+    }
+}
+
+/// Parsed NASA POWER daily series. A None value is provider-declared fill/missing data.
+#[derive(Debug, Clone, PartialEq)]
+pub struct PowerDailyBatch {
+    pub provider: &'static str,
+    pub query: PowerDailyQuery,
+    pub retrieved_at_unix_ms: u128,
+    pub api_version: Option<String>,
+    pub product_title: Option<String>,
+    pub source_products: Vec<String>,
+    pub fill_value: Option<f64>,
+    /// Parameter -> UTC date (YYYYMMDD) -> value; provider fill values become None.
+    pub values: std::collections::BTreeMap<
+        String,
+        std::collections::BTreeMap<String, Option<f64>>,
+    >,
+    /// Parameter -> provider-reported unit, when supplied.
+    pub units: std::collections::BTreeMap<String, String>,
+}
+
+/// Public NASA POWER API client. It requires no API key; cache by grid cell and date range.
+#[derive(Clone)]
+pub struct PowerClient {
+    client: Client,
+}
+
+impl PowerClient {
+    pub fn new() -> Result<Self, SourceError> {
+        let client = Client::builder()
+            .user_agent(concat!(
+                "CRPA-Next/",
+                env!("CARGO_PKG_VERSION"),
+                " (NASA-POWER-public-data-client)"
+            ))
+            .connect_timeout(Duration::from_secs(10))
+            .timeout(Duration::from_secs(90))
+            .build()
+            .map_err(|e| SourceError::Transport(e.to_string()))?;
+        Ok(Self { client })
+    }
+
+    pub async fn fetch_daily(
+        &self,
+        query: PowerDailyQuery,
+    ) -> Result<PowerDailyBatch, SourceError> {
+        query.validate()?;
+        let parameter_list = query
+            .parameters
+            .iter()
+            .map(|parameter| parameter.api_name())
+            .collect::<Vec<_>>()
+            .join(",");
+        let longitude = query.location.longitude().to_string();
+        let latitude = query.location.latitude().to_string();
+
+        let response = self
+            .client
+            .get("https://power.larc.nasa.gov/api/temporal/daily/point")
+            .query(&[
+                ("parameters", parameter_list.as_str()),
+                ("community", "RE"),
+                ("longitude", longitude.as_str()),
+                ("latitude", latitude.as_str()),
+                ("start", query.start_date.as_str()),
+                ("end", query.end_date.as_str()),
+                ("format", "JSON"),
+                ("time-standard", "UTC"),
+            ])
+            .send()
+            .await
+            .map_err(|e| SourceError::Transport(e.to_string()))?;
+
+        let status = response.status();
+        if !status.is_success() {
+            let body = response.text().await.unwrap_or_default();
+            return Err(SourceError::HttpStatus {
+                status,
+                body_excerpt: body.chars().take(512).collect(),
+            });
+        }
+
+        let payload: serde_json::Value = response
+            .json()
+            .await
+            .map_err(|e| SourceError::InvalidResponse(e.to_string()))?;
+        let header = payload
+            .get("header")
+            .ok_or_else(|| SourceError::InvalidResponse("missing header".into()))?;
+        let properties = payload
+            .pointer("/properties/parameter")
+            .and_then(serde_json::Value::as_object)
+            .ok_or_else(|| {
+                SourceError::InvalidResponse("missing properties.parameter object".into())
+            })?;
+
+        let fill_value = header.get("fill_value").and_then(serde_json::Value::as_f64);
+        let mut values = std::collections::BTreeMap::new();
+        for parameter in &query.parameters {
+            let name = parameter.api_name();
+            let date_values = properties
+                .get(name)
+                .and_then(serde_json::Value::as_object)
+                .ok_or_else(|| {
+                    SourceError::InvalidResponse(format!(
+                        "NASA POWER response omitted requested parameter {name}"
+                    ))
+                })?;
+            let mut series = std::collections::BTreeMap::new();
+            for (date, value) in date_values {
+                let numeric = value.as_f64();
+                let cleaned = numeric.filter(|v| {
+                    v.is_finite() && fill_value != Some(*v) && *v != -999.0
+                });
+                series.insert(date.clone(), cleaned);
+            }
+            values.insert(name.to_string(), series);
+        }
+
+        let mut units = std::collections::BTreeMap::new();
+        if let Some(parameter_metadata) = payload
+            .get("parameters")
+            .and_then(serde_json::Value::as_object)
+        {
+            for parameter in &query.parameters {
+                let name = parameter.api_name();
+                if let Some(unit) = parameter_metadata
+                    .get(name)
+                    .and_then(|metadata| metadata.get("units"))
+                    .and_then(serde_json::Value::as_str)
+                {
+                    units.insert(name.to_string(), unit.to_string());
+                }
+            }
+        }
+
+        let source_products = header
+            .get("sources")
+            .and_then(serde_json::Value::as_array)
+            .map(|items| {
+                items
+                    .iter()
+                    .filter_map(serde_json::Value::as_str)
+                    .map(str::to_string)
+                    .collect()
+            })
+            .unwrap_or_default();
+
+        Ok(PowerDailyBatch {
+            provider: "NASA POWER",
+            query,
+            retrieved_at_unix_ms: now_unix_ms(),
+            api_version: header
+                .get("api_version")
+                .and_then(serde_json::Value::as_str)
+                .map(str::to_string),
+            product_title: header
+                .get("title")
+                .and_then(serde_json::Value::as_str)
+                .map(str::to_string),
+            source_products,
+            fill_value,
+            values,
+            units,
+        })
+    }
+}
+
+#[cfg(test)]
+mod power_tests {
+    use super::*;
+
+    const FIXTURE: &str = r#"{
+      "header": {
+        "title": "NASA/POWER CERES/MERRA2 Native Resolution Daily Data",
+        "api_version": "2.5.8",
+        "sources": ["merra2", "power_901"],
+        "fill_value": -999.0
+      },
+      "parameters": {
+        "T2M_MAX": {"units": "C", "longname": "Temperature at 2 Meters Maximum"},
+        "PRECTOTCORR": {"units": "mm/day", "longname": "Precipitation Corrected"}
+      },
+      "properties": {
+        "parameter": {
+          "T2M_MAX": {"20240101": 18.2, "20240102": -999.0},
+          "PRECTOTCORR": {"20240101": 2.4, "20240102": 0.0}
+        }
+      }
+    }"#;
+
+    #[test]
+    fn validates_power_dates_and_parameters() {
+        let location = GeoPoint::new(73.05, 33.75).unwrap();
+        let query = PowerDailyQuery {
+            location,
+            start_date: "20240101".into(),
+            end_date: "20240131".into(),
+            parameters: vec![
+                PowerParameter::Temperature2mMax,
+                PowerParameter::PrecipitationCorrected,
+            ],
+        };
+        assert!(query.validate().is_ok());
+
+        let mut invalid = query.clone();
+        invalid.end_date = "20241340".into();
+        assert!(invalid.validate().is_err());
+
+        let mut duplicate = query;
+        duplicate.parameters.push(PowerParameter::Temperature2mMax);
+        assert!(duplicate.validate().is_err());
+    }
+
+    #[test]
+    fn parses_power_values_and_preserves_missingness() {
+        let payload: serde_json::Value = serde_json::from_str(FIXTURE).unwrap();
+        let parameter_map = payload.pointer("/properties/parameter").unwrap();
+        let maximum = parameter_map
+            .get("T2M_MAX")
+            .unwrap()
+            .as_object()
+            .unwrap();
+        assert_eq!(maximum.get("20240101").unwrap().as_f64(), Some(18.2));
+        assert_eq!(maximum.get("20240102").unwrap().as_f64(), Some(-999.0));
+        assert_eq!(
+            payload
+                .pointer("/header/fill_value")
+                .unwrap()
+                .as_f64(),
+            Some(-999.0)
+        );
+    }
+}
