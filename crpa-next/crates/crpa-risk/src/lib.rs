@@ -284,8 +284,7 @@ mod annual_occurrence_tests {
 
     #[test]
     fn derives_multi_year_probability_from_stationary_annual_probability() {
-        let estimate =
-            AnnualOccurrenceEstimate::from_complete_year_counts(100, 10, true).unwrap();
+        let estimate = AnnualOccurrenceEstimate::from_complete_year_counts(100, 10, true).unwrap();
         let probability = estimate.probability_within_years(10.0).unwrap();
         assert!((probability - (1.0 - 0.9_f64.powi(10))).abs() < 1e-12);
         let (lower, upper) = estimate.probability_interval_within_years(10.0).unwrap();
