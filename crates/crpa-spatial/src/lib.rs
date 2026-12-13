@@ -97,7 +97,7 @@ pub fn parse_geojson_points(input: &str, declared_crs: &Crs) -> Result<Vec<Point
             "GeoJSON RFC 7946 coordinates must be EPSG:4326; received {}", declared_crs.identifier()
         )));
     }
-    let geojson: GeoJson = input.parse().map_err(|e| SpatialError::GeoJson(e.to_string()))?;
+    let geojson: GeoJson = input.parse::<GeoJson>().map_err(|e| SpatialError::GeoJson(e.to_string()))?;
     let collection = match geojson {
         GeoJson::FeatureCollection(fc) => fc,
         _ => return Err(SpatialError::GeoJson("expected a FeatureCollection".into())),
