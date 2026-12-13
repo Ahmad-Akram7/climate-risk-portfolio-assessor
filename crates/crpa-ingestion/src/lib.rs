@@ -18,8 +18,11 @@ pub struct ImportOptions {
     /// CSV delimiter; defaults to comma.
     pub delimiter: u8,
 }
-impl Default for ImportOptions {
-    fn default() -> Self { Self { source_crs: CoordinateSystem::Epsg4326, delimiter: b',' } }
+impl ImportOptions {
+    /// Construct options for a source explicitly declared as WGS 84 / EPSG:4326.
+    pub const fn wgs84() -> Self {
+        Self { source_crs: CoordinateSystem::Epsg4326, delimiter: b',' }
+    }
 }
 
 /// One accepted asset and its original input attributes.
@@ -223,7 +226,7 @@ mod tests {
     #[test]
     fn imports_valid_asset_and_preserves_extra_fields() {
         let csv = format!("{HEADER}B-01,33.7,73.0,residential,12500000,PKR,reinforced_concrete,2018,3,450.2,EGM96,UC-7\n");
-        let report = import_portfolio(csv.as_bytes(), ImportOptions::default()).unwrap();
+        let report = import_portfolio(csv.as_bytes(), ImportOptions::wgs84()).unwrap();
         assert_eq!(report.accepted.len(), 1);
         assert!(report.rejected.is_empty());
         assert_eq!(report.accepted[0].asset.id, "B-01");
@@ -233,14 +236,14 @@ mod tests {
     #[test]
     fn rejects_invalid_coordinates_without_coercion() {
         let csv = format!("{HEADER}B-01,93,73,residential,,,,,,,,\n");
-        let report = import_portfolio(csv.as_bytes(), ImportOptions::default()).unwrap();
+        let report = import_portfolio(csv.as_bytes(), ImportOptions::wgs84()).unwrap();
         assert!(report.accepted.is_empty());
         assert_eq!(report.rejected[0].row, 2);
     }
     #[test]
     fn rejects_duplicate_ids_and_keeps_first_valid_row() {
         let csv = format!("{HEADER}B-01,33.7,73.0,residential,,,,,,,,\nB-01,33.8,73.1,commercial,,,,,,,,\n");
-        let report = import_portfolio(csv.as_bytes(), ImportOptions::default()).unwrap();
+        let report = import_portfolio(csv.as_bytes(), ImportOptions::wgs84()).unwrap();
         assert_eq!(report.accepted.len(), 1);
         assert_eq!(report.rejected.len(), 1);
         assert_eq!(report.rejected[0].field.as_deref(), Some("asset_id"));
@@ -248,25 +251,25 @@ mod tests {
     #[test]
     fn missing_optional_values_remain_missing() {
         let csv = format!("{HEADER}B-01,33.7,73.0,residential,,,,,,,,\n");
-        let report = import_portfolio(csv.as_bytes(), ImportOptions::default()).unwrap();
+        let report = import_portfolio(csv.as_bytes(), ImportOptions::wgs84()).unwrap();
         assert!(report.accepted[0].asset.replacement_value.is_none());
         assert!(report.accepted[0].asset.structural_system.is_none());
     }
     #[test]
     fn replacement_value_requires_currency() {
         let csv = format!("{HEADER}B-01,33.7,73.0,residential,5000,,,,,,,\n");
-        let report = import_portfolio(csv.as_bytes(), ImportOptions::default()).unwrap();
+        let report = import_portfolio(csv.as_bytes(), ImportOptions::wgs84()).unwrap();
         assert_eq!(report.rejected[0].field.as_deref(), Some("currency"));
     }
     #[test]
     fn requires_explicit_minimum_schema() {
-        let error = import_portfolio(&b"asset_id,latitude,longitude\n"[..], ImportOptions::default()).unwrap_err();
+        let error = import_portfolio(&b"asset_id,latitude,longitude\n"[..], ImportOptions::wgs84()).unwrap_err();
         assert!(matches!(error, ImportError::MissingRequiredHeader(_)));
     }
     #[test]
     fn reports_acceptance_rate() {
         let csv = format!("{HEADER}B-01,33.7,73.0,residential,,,,,,,,\nB-02,95,73.0,residential,,,,,,,,\n");
-        let report = import_portfolio(csv.as_bytes(), ImportOptions::default()).unwrap();
+        let report = import_portfolio(csv.as_bytes(), ImportOptions::wgs84()).unwrap();
         assert_eq!(report.acceptance_rate(), Some(0.5));
     }
 }
