@@ -36,3 +36,5 @@ The source register is a researched plan, not a claim that live connectors or da
 ### Free-source credential setup
 
 NASA FIRMS requires a free MAP_KEY for its area API. CRPA accepts the key at runtime through the source client; do not commit it to Git, include it in screenshots, or paste it into issue reports. The connector supports bounded WGS84 area requests of 1–5 days for MODIS and VIIRS products. Detection records are not burned-area polygons or annual fire probabilities.
+
+<!-- Formatting workflow trigger: source files are formatted in CI before validation. -->
