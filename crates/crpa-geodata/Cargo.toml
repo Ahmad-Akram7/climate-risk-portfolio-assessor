@@ -1,0 +1,18 @@
+[package]
+name = "crpa-geodata"
+description = "GDAL-backed raster, GeoPackage, and CRS operations for CRPA Next"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+gdal = "0.19"
+serde_json = "1"
+sha2 = "0.10"
+crpa-domain = { path = "../crpa-domain" }
+crpa-hazards = { path = "../crpa-hazards" }
+crpa-spatial = { path = "../crpa-spatial" }
+
+[lints]
+workspace = true

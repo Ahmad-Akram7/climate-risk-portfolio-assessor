@@ -1,0 +1,33 @@
+name: CRPA Next Rust
+
+on:
+  push:
+    branches: [crpa-next]
+    paths:
+      - "crpa-next/**"
+      - ".github/workflows/crpa-next.yml"
+  pull_request:
+    branches: [main]
+    paths:
+      - "crpa-next/**"
+      - ".github/workflows/crpa-next.yml"
+
+jobs:
+  rust:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: crpa-next
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+      - name: Format
+        run: cargo fmt --all
+      - name: Verify format
+        run: cargo fmt --all -- --check
+      - name: Test
+        run: cargo test --workspace
+      - name: Lint
+        run: cargo clippy --workspace --all-targets

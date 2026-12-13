@@ -1,0 +1,17 @@
+[workspace]
+resolver = "2"
+members = ["crates/crpa-domain", "crates/crpa-ingestion", "crates/crpa-spatial", "crates/crpa-hazards", "crates/crpa-geodata"]
+default-members = ["crates/crpa-domain"]
+
+[workspace.package]
+edition = "2024"
+license = "LicenseRef-Proprietary"
+rust-version = "1.85"
+version = "0.1.0"
+
+[workspace.lints.rust]
+unsafe_code = "forbid"
+missing_docs = "warn"
+
+[workspace.lints.clippy]
+all = "warn"

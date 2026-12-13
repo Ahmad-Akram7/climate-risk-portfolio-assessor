@@ -1,0 +1,14 @@
+[package]
+name = "crpa-ingestion"
+description = "Auditable CSV portfolio ingestion and spatial input contracts"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+crpa-domain = { path = "../crpa-domain" }
+csv = "1.3"
+
+[lints]
+workspace = true
