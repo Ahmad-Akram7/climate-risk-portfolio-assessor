@@ -47,4 +47,15 @@ Scale and offset metadata are exposed but not applied. A source-specific scale/o
 
 ## Verification
 
-The CI workflow runs `cargo test --workspace` and `cargo clippy --workspace --all-targets`. A passing CI result validates software checks only; it does not validate the JRC model or any local hazard result.
+- Latest passing CI run: https://github.com/Ahmad-Akram7/climate-risk-portfolio-assessor/actions/runs/49102053205
+- `cargo test --workspace`: passed, including hazard metadata and duplicate asset-batch checks.
+- `cargo clippy --workspace --all-targets`: passed.
+- A passing CI result validates software checks only; it does not validate the JRC model or any local hazard result.
+
+## Remaining acceptance gates
+
+- Export and register at least one actual JRC depth raster.
+- Verify exported band index, CRS, NoData, scale/offset, and checksum against the source file.
+- Add GDAL-generated raster fixtures covering WGS84-to-raster transformation, valid cell sampling, NoData, and outside coverage.
+- Compare representative samples with an independent GIS read.
+- Add source-specific attribution and data release metadata to the populated manifest.
