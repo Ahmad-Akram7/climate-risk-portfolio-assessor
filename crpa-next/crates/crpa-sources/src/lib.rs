@@ -313,7 +313,6 @@ mod tests {
     }
 }
 
-
 /// NASA POWER daily meteorological parameters supported by the first adapter.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum PowerParameter {
@@ -400,10 +399,7 @@ pub struct PowerDailyBatch {
     pub source_products: Vec<String>,
     pub fill_value: Option<f64>,
     /// Parameter -> UTC date (YYYYMMDD) -> value; provider fill values become None.
-    pub values: std::collections::BTreeMap<
-        String,
-        std::collections::BTreeMap<String, Option<f64>>,
-    >,
+    pub values: std::collections::BTreeMap<String, std::collections::BTreeMap<String, Option<f64>>>,
     /// Parameter -> provider-reported unit, when supplied.
     pub units: std::collections::BTreeMap<String, String>,
 }
@@ -498,9 +494,8 @@ impl PowerClient {
             let mut series = std::collections::BTreeMap::new();
             for (date, value) in date_values {
                 let numeric = value.as_f64();
-                let cleaned = numeric.filter(|v| {
-                    v.is_finite() && fill_value != Some(*v) && *v != -999.0
-                });
+                let cleaned =
+                    numeric.filter(|v| v.is_finite() && fill_value != Some(*v) && *v != -999.0);
                 series.insert(date.clone(), cleaned);
             }
             values.insert(name.to_string(), series);
@@ -605,18 +600,11 @@ mod power_tests {
     fn parses_power_values_and_preserves_missingness() {
         let payload: serde_json::Value = serde_json::from_str(FIXTURE).unwrap();
         let parameter_map = payload.pointer("/properties/parameter").unwrap();
-        let maximum = parameter_map
-            .get("T2M_MAX")
-            .unwrap()
-            .as_object()
-            .unwrap();
+        let maximum = parameter_map.get("T2M_MAX").unwrap().as_object().unwrap();
         assert_eq!(maximum.get("20240101").unwrap().as_f64(), Some(18.2));
         assert_eq!(maximum.get("20240102").unwrap().as_f64(), Some(-999.0));
         assert_eq!(
-            payload
-                .pointer("/header/fill_value")
-                .unwrap()
-                .as_f64(),
+            payload.pointer("/header/fill_value").unwrap().as_f64(),
             Some(-999.0)
         );
     }
