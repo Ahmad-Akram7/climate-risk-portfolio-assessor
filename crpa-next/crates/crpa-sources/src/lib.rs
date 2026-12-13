@@ -501,13 +501,7 @@ impl PowerClient {
                         "NASA POWER response omitted requested parameter {name}"
                     ))
                 })?;
-            let mut series = std::collections::BTreeMap::new();
-            for (date, value) in date_values {
-                let numeric = value.as_f64();
-                let cleaned =
-                    numeric.filter(|v| v.is_finite() && fill_value != Some(*v) && *v != -999.0);
-                series.insert(date.clone(), cleaned);
-            }
+            let series = parse_power_series(date_values, &query, fill_value, name)?;
             values.insert(name.to_string(), series);
         }
 
@@ -560,6 +554,34 @@ impl PowerClient {
     }
 }
 
+fn parse_power_series(
+    date_values: &serde_json::Map<String, serde_json::Value>,
+    query: &PowerDailyQuery,
+    fill_value: Option<f64>,
+    parameter: &str,
+) -> Result<std::collections::BTreeMap<String, Option<f64>>, SourceError> {
+    let mut series = std::collections::BTreeMap::new();
+    for (date, value) in date_values {
+        if !valid_power_date(date) || date < &query.start_date || date > &query.end_date {
+            return Err(SourceError::InvalidResponse(format!(
+                "NASA POWER returned an invalid or out-of-range date for {parameter}"
+            )));
+        }
+        let numeric = match value {
+            serde_json::Value::Null => None,
+            serde_json::Value::Number(number) => Some(number.as_f64().ok_or_else(|| {
+                SourceError::InvalidResponse(format!("NASA POWER returned a non-numeric value for {parameter}"))
+            })?),
+            _ => return Err(SourceError::InvalidResponse(format!(
+                "NASA POWER returned a non-numeric value for {parameter}"
+            ))),
+        };
+        let cleaned = numeric.filter(|v| v.is_finite() && fill_value != Some(*v) && *v != -999.0);
+        series.insert(date.clone(), cleaned);
+    }
+    Ok(series)
+}
+
 #[cfg(test)]
 mod power_tests {
     use super::*;
@@ -582,6 +604,22 @@ mod power_tests {
         }
       }
     }"#;
+
+    #[test]
+    fn rejects_power_schema_dates_outside_query_and_string_values() {
+        let query = PowerDailyQuery {
+            location: GeoPoint::new(73.05, 33.75).unwrap(),
+            start_date: "20240101".into(),
+            end_date: "20240131".into(),
+            parameters: vec![PowerParameter::Temperature2mMax],
+        };
+        let outside: serde_json::Map<String, serde_json::Value> =
+            serde_json::from_str(r#"{"20240201": 12.0}"#).unwrap();
+        assert!(parse_power_series(&outside, &query, Some(-999.0), "T2M_MAX").is_err());
+        let malformed: serde_json::Map<String, serde_json::Value> =
+            serde_json::from_str(r#"{"20240101": "12.0"}"#).unwrap();
+        assert!(parse_power_series(&malformed, &query, Some(-999.0), "T2M_MAX").is_err());
+    }
 
     #[test]
     fn validates_power_dates_and_parameters() {
