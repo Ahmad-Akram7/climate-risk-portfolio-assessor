@@ -1,6 +1,6 @@
 # Milestone 03 — Spatial Engine Foundations
 
-**Status:** Implemented as a deterministic spatial-contract crate; GDAL/PROJ-backed adapters remain a follow-on integration task.
+**Status:** Implemented; Rust workspace tests and Clippy passed on 2026-12-13. GDAL/PROJ-backed adapters remain a follow-on integration task.
 
 ## Delivered
 - New `crpa-spatial` workspace crate.
@@ -30,3 +30,11 @@
 - [ ] GDAL/PROJ adapter and CRS transformation.
 - [ ] GeoPackage and raster file readers.
 - [ ] Polygon intersection and asset-to-hazard overlay.
+
+
+## CI verification
+
+- GitHub Actions run: https://github.com/Ahmad-Akram7/climate-risk-portfolio-assessor/actions/runs/49098017689
+- `cargo test --workspace`: passed.
+- `cargo clippy --workspace --all-targets`: passed.
+- Verification is Linux CI only; Windows local verification remains outstanding.
