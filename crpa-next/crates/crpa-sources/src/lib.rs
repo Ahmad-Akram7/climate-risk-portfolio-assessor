@@ -41,10 +41,18 @@ impl ComcatQuery {
 
 fn valid_date(value: &str) -> bool {
     let b = value.as_bytes();
-    b.len() == 10
-        && b[4] == b'-'
-        && b[7] == b'-'
-        && b.iter().enumerate().all(|(i, c)| i == 4 || i == 7 || c.is_ascii_digit())
+    if b.len() != 10 || b[4] != b'-' || b[7] != b'-'
+        || !b.iter().enumerate().all(|(i, c)| i == 4 || i == 7 || c.is_ascii_digit()) {
+        return false;
+    }
+    let month = value[5..7].parse::<u8>().ok();
+    let day = value[8..10].parse::<u8>().ok();
+    match (month, day) {
+        (Some(1 | 3 | 5 | 7 | 8 | 10 | 12), Some(1..=31)) => true,
+        (Some(4 | 6 | 9 | 11), Some(1..=30)) => true,
+        (Some(2), Some(1..=29)) => true,
+        _ => false,
+    }
 }
 
 /// One earthquake event as returned by ComCat. Coordinates are WGS84 and depth is km.
@@ -57,7 +65,7 @@ pub struct ComcatEvent {
     pub updated_epoch_ms: Option<i64>,
     pub significance: Option<u64>,
     pub event_type: Option<String>,
-    pub location: GeoPoint,
+    pub location: Option<GeoPoint>,
     pub depth_km: Option<f64>,
     pub event_url: Option<String>,
 }
@@ -91,19 +99,21 @@ impl ComcatClient {
 
     pub async fn fetch_events(&self, query: ComcatQuery) -> Result<ComcatBatch, SourceError> {
         query.validate()?;
-        let mut request = self.client.get(USGS_COMCAT_ENDPOINT)
-            .query(&[
-                ("format", "geojson"),
-                ("starttime", query.start_date.as_str()),
-                ("endtime", query.end_date.as_str()),
-                ("orderby", "time-asc"),
-                ("limit", &query.limit.to_string()),
-            ]);
+        let limit = query.limit.to_string();
+        let mut request = self.client.get(USGS_COMCAT_ENDPOINT).query(&[
+            ("format", "geojson"),
+            ("starttime", query.start_date.as_str()),
+            ("endtime", query.end_date.as_str()),
+            ("orderby", "time-asc"),
+            ("limit", limit.as_str()),
+        ]);
         if let Some(magnitude) = query.min_magnitude {
             request = request.query(&[("minmagnitude", magnitude.to_string())]);
         }
 
-        let response = request.send().await
+        let response = request
+            .send()
+            .await
             .map_err(|e| SourceError::Transport(e.to_string()))?;
         let status = response.status();
         if !status.is_success() {
@@ -113,18 +123,24 @@ impl ComcatClient {
                 body_excerpt: body.chars().take(512).collect(),
             });
         }
-        let payload: ComcatFeatureCollection = response.json().await
+        let payload: ComcatFeatureCollection = response
+            .json()
+            .await
             .map_err(|e| SourceError::InvalidResponse(e.to_string()))?;
         let mut events = Vec::with_capacity(payload.features.len());
         for feature in payload.features {
-            let coordinates = feature.geometry.coordinates;
-            if coordinates.len() < 2 {
-                return Err(SourceError::InvalidResponse(format!(
-                    "event {} has fewer than two coordinates", feature.id
-                )));
-            }
-            let location = GeoPoint::new(coordinates[0], coordinates[1])
-                .map_err(|e| SourceError::InvalidResponse(format!("event {} has invalid coordinates: {e}", feature.id)))?;
+            let coordinates = feature.geometry.map(|geometry| geometry.coordinates);
+            let location = match coordinates.as_deref() {
+                Some(values) if values.len() >= 2 => Some(
+                    GeoPoint::new(values[0], values[1]).map_err(|e| {
+                        SourceError::InvalidResponse(format!(
+                            "event {} has invalid coordinates: {e}",
+                            feature.id
+                        ))
+                    })?
+                ),
+                _ => None,
+            };
             events.push(ComcatEvent {
                 event_id: feature.id,
                 magnitude: feature.properties.mag,
@@ -134,7 +150,7 @@ impl ComcatClient {
                 significance: feature.properties.sig,
                 event_type: feature.properties.event_type,
                 location,
-                depth_km: coordinates.get(2).copied(),
+                depth_km: coordinates.as_deref().and_then(|values| values.get(2).copied()),
                 event_url: feature.properties.url,
             });
         }
@@ -172,7 +188,7 @@ struct ComcatMetadata {
 struct ComcatFeature {
     id: String,
     properties: ComcatProperties,
-    geometry: ComcatGeometry,
+    geometry: Option<ComcatGeometry>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -229,8 +245,10 @@ mod tests {
     #[test]
     fn validates_bounded_query() {
         let valid = ComcatQuery {
-            start_date: "2020-01-01".into(), end_date: "2020-12-31".into(),
-            min_magnitude: Some(4.5), limit: 1000,
+            start_date: "2020-01-01".into(),
+            end_date: "2020-12-31".into(),
+            min_magnitude: Some(4.5),
+            limit: 1000,
         };
         assert!(valid.validate().is_ok());
         let mut invalid = valid.clone();
@@ -250,14 +268,16 @@ mod tests {
         assert_eq!(feature.properties.mag, Some(5.2));
         assert_eq!(point.longitude(), 73.1);
         assert_eq!(point.latitude(), 33.2);
-        assert_eq!(feature.geometry.coordinates[2], 12.5);
+        assert_eq!(feature.geometry.unwrap().coordinates[2], 12.5);
     }
 
     #[test]
     fn rejects_invalid_date_shape() {
         let query = ComcatQuery {
-            start_date: "01-01-2020".into(), end_date: "2020-12-31".into(),
-            min_magnitude: None, limit: 100,
+            start_date: "01-01-2020".into(),
+            end_date: "2020-12-31".into(),
+            min_magnitude: None,
+            limit: 100,
         };
         assert!(query.validate().is_err());
     }
