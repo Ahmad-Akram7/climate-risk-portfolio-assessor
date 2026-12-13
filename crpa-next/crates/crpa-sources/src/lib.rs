@@ -48,25 +48,38 @@ impl ComcatQuery {
 }
 
 fn valid_date(value: &str) -> bool {
-    let b = value.as_bytes();
-    if b.len() != 10
-        || b[4] != b'-'
-        || b[7] != b'-'
-        || !b
+    let bytes = value.as_bytes();
+    if bytes.len() != 10
+        || bytes[4] != b'-'
+        || bytes[7] != b'-'
+        || !bytes
             .iter()
             .enumerate()
             .all(|(i, c)| i == 4 || i == 7 || c.is_ascii_digit())
     {
         return false;
     }
-    let month = value[5..7].parse::<u8>().ok();
-    let day = value[8..10].parse::<u8>().ok();
-    match (month, day) {
-        (Some(1 | 3 | 5 | 7 | 8 | 10 | 12), Some(1..=31)) => true,
-        (Some(4 | 6 | 9 | 11), Some(1..=30)) => true,
-        (Some(2), Some(1..=29)) => true,
-        _ => false,
-    }
+    let year = match value[0..4].parse::<u32>() {
+        Ok(year) if year > 0 => year,
+        _ => return false,
+    };
+    let month = match value[5..7].parse::<u8>() {
+        Ok(month) => month,
+        _ => return false,
+    };
+    let day = match value[8..10].parse::<u8>() {
+        Ok(day) => day,
+        _ => return false,
+    };
+    let leap_year = year % 4 == 0 && (year % 100 != 0 || year % 400 == 0);
+    let max_day = match month {
+        1 | 3 | 5 | 7 | 8 | 10 | 12 => 31,
+        4 | 6 | 9 | 11 => 30,
+        2 if leap_year => 29,
+        2 => 28,
+        _ => return false,
+    };
+    (1..=max_day).contains(&day)
 }
 
 /// One earthquake event as returned by ComCat. Coordinates are WGS84 and depth is km.
@@ -303,6 +316,8 @@ mod tests {
 
     #[test]
     fn rejects_invalid_date_shape() {
+        assert!(!valid_date("2025-02-29"));
+        assert!(valid_date("2024-02-29"));
         let query = ComcatQuery {
             start_date: "01-01-2020".into(),
             end_date: "2020-12-31".into(),
@@ -378,14 +393,8 @@ fn valid_power_date(value: &str) -> bool {
     if bytes.len() != 8 || !bytes.iter().all(u8::is_ascii_digit) {
         return false;
     }
-    let month = value[4..6].parse::<u8>().ok();
-    let day = value[6..8].parse::<u8>().ok();
-    match (month, day) {
-        (Some(1 | 3 | 5 | 7 | 8 | 10 | 12), Some(1..=31)) => true,
-        (Some(4 | 6 | 9 | 11), Some(1..=30)) => true,
-        (Some(2), Some(1..=29)) => true,
-        _ => false,
-    }
+    let dashed = format!("{}-{}-{}", &value[0..4], &value[4..6], &value[6..8]);
+    valid_date(&dashed)
 }
 
 /// Parsed NASA POWER daily series. A None value is provider-declared fill/missing data.
@@ -420,6 +429,7 @@ impl PowerClient {
             ))
             .connect_timeout(Duration::from_secs(10))
             .timeout(Duration::from_secs(90))
+            .redirect(reqwest::redirect::Policy::none())
             .build()
             .map_err(|e| SourceError::Transport(e.to_string()))?;
         Ok(Self { client })
@@ -590,6 +600,8 @@ mod power_tests {
         let mut invalid = query.clone();
         invalid.end_date = "20241340".into();
         assert!(invalid.validate().is_err());
+        invalid.end_date = "20230229".into();
+        assert!(invalid.validate().is_err());
 
         let mut duplicate = query;
         duplicate.parameters.push(PowerParameter::Temperature2mMax);
@@ -736,6 +748,7 @@ impl FirmsClient {
             ))
             .connect_timeout(Duration::from_secs(10))
             .timeout(Duration::from_secs(90))
+            .redirect(reqwest::redirect::Policy::none())
             .build()
             .map_err(|_| SourceError::Transport("could not initialize HTTP client".into()))?;
         Ok(Self { client, map_key })
