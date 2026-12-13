@@ -62,6 +62,9 @@ impl AnnualBurnHistory {
         let mut years = HashSet::with_capacity(summaries.len());
         let mut result = Self::default();
         for summary in summaries {
+            if summary.year == 0 {
+                return Err(Mcd64Error::InvalidYear(0));
+            }
             if !years.insert(summary.year) {
                 return Err(Mcd64Error::DuplicateYear(summary.year));
             }
@@ -87,7 +90,7 @@ impl AnnualBurnHistory {
 }
 
 fn validate_summary(summary: &AnnualPixelSummary) -> Result<(), Mcd64Error> {
-    if summary.year == 0 || summary.valid_months > 12 || summary.burned_months > 12 {
+    if summary.valid_months > 12 || summary.burned_months > 12 {
         return Err(Mcd64Error::InvalidAnnualSummary(summary.year));
     }
     let valid = summary.valid_months;
@@ -541,6 +544,80 @@ mod tests {
         let history = AnnualBurnHistory::default();
         assert_eq!(history.complete_years(), 0);
         assert_eq!(history.observed_burned_year_fraction(), None);
+    }
+
+    #[test]
+    fn validates_all_calendar_month_boundaries() {
+        for year_value in [2023, 2024] {
+            for month in 1..=12 {
+                let (first, last) = month_day_range(year_value, month);
+                let mut first_day = year(year_value);
+                first_day[usize::from(month - 1)].burn_date = first;
+                assert_eq!(
+                    classify_mcd64a1_year(year_value, &first_day).unwrap().status,
+                    AnnualBurnStatus::Burned
+                );
+
+                let mut last_day = year(year_value);
+                last_day[usize::from(month - 1)].burn_date = last;
+                assert_eq!(
+                    classify_mcd64a1_year(year_value, &last_day).unwrap().status,
+                    AnnualBurnStatus::Burned
+                );
+            }
+        }
+        assert_eq!(month_day_range(2023, 12).1, 365);
+        assert_eq!(month_day_range(2024, 12).1, 366);
+    }
+
+    #[test]
+    fn validates_special_condition_codes_for_each_pixel_state() {
+        for code in 1..=5 {
+            let mut burned = year(2024);
+            burned[0].burn_date = 5;
+            burned[0].qa |= code << 5;
+            assert!(matches!(
+                classify_mcd64a1_year(2024, &burned),
+                Err(Mcd64Error::SpecialConditionOnNonUnburned { month: 1 })
+            ));
+
+            let mut unmapped = year(2024);
+            unmapped[0].burn_date = -1;
+            unmapped[0].qa = 0b0000_0001 | (code << 5);
+            assert!(matches!(
+                classify_mcd64a1_year(2024, &unmapped),
+                Err(Mcd64Error::InconsistentUnmappedFlags { month: 1 })
+            ));
+
+            let mut water = year(2024);
+            water[0].burn_date = -2;
+            water[0].qa = code << 5;
+            assert!(matches!(
+                classify_mcd64a1_year(2024, &water),
+                Err(Mcd64Error::InconsistentLandWaterFlags { month: 1 })
+            ));
+        }
+
+        let mut reserved = year(2024);
+        reserved[0].qa |= 0b1110_0000;
+        assert!(matches!(
+            classify_mcd64a1_year(2024, &reserved),
+            Err(Mcd64Error::ReservedSpecialCondition { month: 1, code: 7 })
+        ));
+    }
+
+    #[test]
+    fn rejects_year_zero_in_annual_history() {
+        let invalid = AnnualPixelSummary {
+            year: 0,
+            status: AnnualBurnStatus::Unburned,
+            valid_months: 12,
+            burned_months: 0,
+        };
+        assert_eq!(
+            AnnualBurnHistory::from_summaries(&[invalid]),
+            Err(Mcd64Error::InvalidYear(0))
+        );
     }
 
     #[test]
