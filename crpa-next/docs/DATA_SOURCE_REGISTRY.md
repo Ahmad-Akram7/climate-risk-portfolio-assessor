@@ -40,7 +40,7 @@
 5. USGS ComCat remains an optional seismic extension, not a core climate-risk input.
 
 ### Stage B — key/account-backed connectors
-5. NASA FIRMS connector using a user-supplied MAP_KEY.
+5. [x] NASA FIRMS area API connector using a user-supplied MAP_KEY. Supports bounded WGS84 bbox and 1–5 day requests for MODIS/VIIRS standard and near-real-time products; preserves sensor-specific brightness fields and confidence labels.
 6. NASA Earthdata/IMERG download adapter where registration is required.
 7. NASA MODIS MCD64A1 collection downloader/parser.
 

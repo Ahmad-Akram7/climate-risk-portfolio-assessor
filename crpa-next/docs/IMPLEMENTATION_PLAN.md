@@ -97,9 +97,10 @@ The original milestone order is refined so that data acquisition, event semantic
 - [ ] Add raw-response hashing, source retrieval manifests and schema-version checks.
 
 ### Milestone 2B — meteorological and hazard archives
+- [x] NASA FIRMS bounded area API connector with free MAP_KEY support.
 - [ ] Add ERA5 CDS request/download adapter with explicit account/terms prerequisites.
 - [ ] Add NOAA IBTrACS versioned archive downloader/parser and cyclone event declustering.
-- [ ] Add NASA FIRMS adapter using free user-supplied MAP_KEY.
+- [x] Add NASA FIRMS area API adapter using free user-supplied MAP_KEY; bounded bbox/date windows; MODIS/VIIRS standard and NRT product IDs; sensor-specific CSV parsing and fixture tests.
 - [ ] Add MCD64A1 collection access and valid-observation-year accounting.
 - [ ] Add Copernicus GloFAS/GFM and JRC map catalogue integration.
 
