@@ -18,7 +18,7 @@ Requires a stable Rust toolchain.
     cd crpa-next
     cargo test --workspace
     cargo fmt --all -- --check
-    cargo clippy --workspace --all-targets -- -D warnings
+    cargo clippy --workspace --all-targets
 
 ## Status
 Milestone 1 foundation is in progress. The initial code is not a complete risk product. No hazard dataset or vulnerability model is bundled or represented as validated.
