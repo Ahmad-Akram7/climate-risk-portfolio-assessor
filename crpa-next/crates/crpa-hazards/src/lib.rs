@@ -54,7 +54,7 @@ impl AnnualBurnHistory {
 }
 
 pub fn classify_mcd64a1_year(year: u16, observations: &[Mcd64MonthlyPixel]) -> Result<AnnualPixelSummary, Mcd64Error> {
-    if !(2000..=2100).contains(&year) { return Err(Mcd64Error::InvalidYear(year)); }
+    if !(2001..=2100).contains(&year) { return Err(Mcd64Error::InvalidYear(year)); }
     if observations.len() != 12 { return Err(Mcd64Error::ExpectedTwelveMonths(observations.len())); }
 
     let mut months = [None; 12];
@@ -190,9 +190,9 @@ mod tests {
     #[test]
     fn validates_burn_day_against_month_and_leap_year() {
         let mut samples = year(2024);
-        samples[1].burn_date = 60;
-        assert!(matches!(classify_mcd64a1_year(2024, &samples), Err(Mcd64Error::BurnDateOutsideMonth { month: 2, .. })));
         samples[1].burn_date = 61;
+        assert!(matches!(classify_mcd64a1_year(2024, &samples), Err(Mcd64Error::BurnDateOutsideMonth { month: 2, .. })));
+        samples[1].burn_date = 60;
         assert_eq!(classify_mcd64a1_year(2024, &samples).unwrap().status, AnnualBurnStatus::Burned);
     }
 
