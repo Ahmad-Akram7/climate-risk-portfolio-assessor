@@ -554,7 +554,9 @@ mod tests {
                 let mut first_day = year(year_value);
                 first_day[usize::from(month - 1)].burn_date = first;
                 assert_eq!(
-                    classify_mcd64a1_year(year_value, &first_day).unwrap().status,
+                    classify_mcd64a1_year(year_value, &first_day)
+                        .unwrap()
+                        .status,
                     AnnualBurnStatus::Burned
                 );
 
