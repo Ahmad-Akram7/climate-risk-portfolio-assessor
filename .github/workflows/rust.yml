@@ -24,6 +24,10 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - name: Install GDAL development libraries
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libgdal-dev gdal-bin pkg-config
       - uses: dtolnay/rust-toolchain@1.85.0
         with:
           components: rustfmt, clippy
