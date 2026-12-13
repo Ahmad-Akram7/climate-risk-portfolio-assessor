@@ -1,0 +1,31 @@
+{
+  "dataset_id": "JRC/CEMS_GLOFAS/FloodHazard/v2_1",
+  "dataset_name": "JRC Global River Flood Hazard Maps",
+  "dataset_version": "2.1",
+  "provider": "European Commission Joint Research Centre / Copernicus Emergency Management Service",
+  "access_method": "Google Earth Engine export to GeoTIFF or Cloud Optimized GeoTIFF",
+  "catalog_url": "https://developers.google.com/earth-engine/datasets/catalog/JRC_CEMS_GLOFAS_FloodHazard_v2_1",
+  "nominal_pixel_size_m": 90,
+  "crs": "Inspect each exported raster; do not assume a CRS from this manifest",
+  "measure": "FloodDepth",
+  "unit": "m",
+  "hazard": "Flood",
+  "temporal_basis_type": "ReturnPeriod",
+  "return_period_bands": [
+    {"band_name": "RP10_depth", "return_period_years": 10, "band_index_after_export": null},
+    {"band_name": "RP20_depth", "return_period_years": 20, "band_index_after_export": null},
+    {"band_name": "RP50_depth", "return_period_years": 50, "band_index_after_export": null},
+    {"band_name": "RP75_depth", "return_period_years": 75, "band_index_after_export": null},
+    {"band_name": "RP100_depth", "return_period_years": 100, "band_index_after_export": null},
+    {"band_name": "RP200_depth", "return_period_years": 200, "band_index_after_export": null},
+    {"band_name": "RP500_depth", "return_period_years": 500, "band_index_after_export": null}
+  ],
+  "auxiliary_bands_to_keep_separate": [
+    "permanent_water_class",
+    "spurious_depth_category"
+  ],
+  "license": "Verify and retain the provider's current reuse and attribution terms with the downloaded asset",
+  "dataset_sha256": null,
+  "local_asset_path": null,
+  "ingestion_status": "profile_only_no_raster_bundled"
+}

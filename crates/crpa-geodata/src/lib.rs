@@ -268,6 +268,29 @@ pub struct AssetHazardSample {
     pub primary_file_sha256: String,
 }
 
+/// Validate interpretation metadata before any raster bytes are opened.
+pub fn validate_file_hazard_metadata(metadata: &FileHazardMetadata) -> Result<(), GeoDataError> {
+    if metadata.layer_id.trim().is_empty()
+        || metadata.source_id.trim().is_empty()
+        || metadata.dataset_version.trim().is_empty()
+        || metadata.license.trim().is_empty()
+    {
+        return Err(GeoDataError::InvalidGeometry("hazard layer provenance fields cannot be blank".into()));
+    }
+    if !metadata.measure.compatible_hazard(metadata.hazard) {
+        return Err(GeoDataError::InvalidGeometry("hazard family and intensity measure are incompatible".into()));
+    }
+    crpa_hazards::validate_temporal_basis(&metadata.temporal_basis)
+        .map_err(|e| GeoDataError::InvalidGeometry(e.to_string()))?;
+    if metadata.unit != metadata.measure.canonical_unit() {
+        return Err(GeoDataError::InvalidGeometry(format!(
+            "unit mismatch for {:?}: expected {}, received {}",
+            metadata.measure, metadata.measure.canonical_unit(), metadata.unit
+        )));
+    }
+    Ok(())
+}
+
 /// Open a raster with explicit hazard interpretation and reproducible file provenance.
 ///
 /// The layer's physical meaning is never inferred from filenames, band descriptions,
@@ -288,24 +311,7 @@ impl FileHazardLayer {
         band: usize,
         metadata: FileHazardMetadata,
     ) -> Result<Self, GeoDataError> {
-        if metadata.layer_id.trim().is_empty()
-            || metadata.source_id.trim().is_empty()
-            || metadata.dataset_version.trim().is_empty()
-            || metadata.license.trim().is_empty()
-        {
-            return Err(GeoDataError::InvalidGeometry("hazard layer provenance fields cannot be blank".into()));
-        }
-        if !metadata.measure.compatible_hazard(metadata.hazard) {
-            return Err(GeoDataError::InvalidGeometry("hazard family and intensity measure are incompatible".into()));
-        }
-        crpa_hazards::validate_temporal_basis(&metadata.temporal_basis)
-            .map_err(|e| GeoDataError::InvalidGeometry(e.to_string()))?;
-        if metadata.unit != metadata.measure.canonical_unit() {
-            return Err(GeoDataError::InvalidGeometry(format!(
-                "unit mismatch for {:?}: expected {}, received {}",
-                metadata.measure, metadata.measure.canonical_unit(), metadata.unit
-            )));
-        }
+        validate_file_hazard_metadata(&metadata)?;
         let raster = raster_metadata(&path, band)?;
         let sha256 = sha256_file(&path)?;
         Ok(Self {
@@ -390,4 +396,49 @@ pub fn sha256_file(path: impl AsRef<Path>) -> Result<String, GeoDataError> {
         hasher.update(&buffer[..count]);
     }
     Ok(format!("{:x}", hasher.finalize()))
+}
+
+#[cfg(test)]
+mod file_hazard_metadata_tests {
+    use super::*;
+
+    fn valid_metadata() -> FileHazardMetadata {
+        FileHazardMetadata {
+            layer_id: "jrc-glofas-rp100".into(),
+            hazard: crpa_domain::Hazard::Flood,
+            measure: crpa_hazards::HazardMeasure::FloodDepth,
+            unit: "m".into(),
+            source_id: "JRC/CEMS_GLOFAS/FloodHazard/v2_1".into(),
+            dataset_version: "2.1".into(),
+            license: "Copernicus/JRC; attribution required per source terms".into(),
+            temporal_basis: crpa_hazards::TemporalBasis::ReturnPeriod { years: 100.0 },
+        }
+    }
+
+    #[test]
+    fn accepts_explicit_flood_depth_metadata() {
+        assert!(validate_file_hazard_metadata(&valid_metadata()).is_ok());
+    }
+
+    #[test]
+    fn rejects_unit_mismatch() {
+        let mut metadata = valid_metadata();
+        metadata.unit = "cm".into();
+        assert!(validate_file_hazard_metadata(&metadata).is_err());
+    }
+
+    #[test]
+    fn rejects_measure_from_another_hazard_family() {
+        let mut metadata = valid_metadata();
+        metadata.measure = crpa_hazards::HazardMeasure::WindGust;
+        metadata.unit = "m/s".into();
+        assert!(validate_file_hazard_metadata(&metadata).is_err());
+    }
+
+    #[test]
+    fn rejects_invalid_return_period() {
+        let mut metadata = valid_metadata();
+        metadata.temporal_basis = crpa_hazards::TemporalBasis::ReturnPeriod { years: 1.0 };
+        assert!(validate_file_hazard_metadata(&metadata).is_err());
+    }
 }
