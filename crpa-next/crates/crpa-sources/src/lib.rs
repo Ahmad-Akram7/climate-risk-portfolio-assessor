@@ -733,6 +733,17 @@ pub struct FirmsClient {
     map_key: String,
 }
 impl FirmsClient {
+    /// Construct from the NASA_FIRMS_MAP_KEY environment variable.
+    /// The value is never copied into diagnostics or returned metadata.
+    pub fn from_env() -> Result<Self, SourceError> {
+        let map_key = std::env::var("NASA_FIRMS_MAP_KEY").map_err(|_| {
+            SourceError::InvalidQuery(
+                "NASA_FIRMS_MAP_KEY environment variable is not configured".into(),
+            )
+        })?;
+        Self::new(map_key)
+    }
+
     pub fn new(map_key: impl Into<String>) -> Result<Self, SourceError> {
         let map_key = map_key.into();
         if map_key.is_empty() || !map_key.bytes().all(|b| b.is_ascii_alphanumeric()) {
