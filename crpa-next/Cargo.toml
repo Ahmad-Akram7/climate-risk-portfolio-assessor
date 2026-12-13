@@ -1,6 +1,6 @@
 [workspace]
 resolver = "2"
-members = ["crates/crpa-domain", "crates/crpa-risk", "crates/crpa-provenance", "crates/crpa-sources"]
+members = ["crates/crpa-domain", "crates/crpa-risk", "crates/crpa-provenance", "crates/crpa-sources", "crates/crpa-hazards"]
 
 [workspace.package]
 version = "0.1.0"
