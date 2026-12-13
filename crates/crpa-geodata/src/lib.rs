@@ -353,13 +353,15 @@ impl FileHazardLayer {
         assets: &[Wgs84AssetLocation],
     ) -> Result<Vec<AssetHazardSample>, GeoDataError> {
         let mut seen = std::collections::HashSet::with_capacity(assets.len());
-        let mut output = Vec::with_capacity(assets.len());
         for asset in assets {
             if !seen.insert(asset.asset_id.as_str()) {
                 return Err(GeoDataError::InvalidGeometry(format!(
                     "duplicate asset identifier in batch: {}", asset.asset_id
                 )));
             }
+        }
+        let mut output = Vec::with_capacity(assets.len());
+        for asset in assets {
             output.push(self.sample_wgs84(
                 &asset.asset_id, asset.longitude, asset.latitude
             )?);
