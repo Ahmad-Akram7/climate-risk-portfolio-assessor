@@ -371,13 +371,14 @@ impl FileHazardLayer {
 /// Calculate a streaming SHA-256 digest for a primary dataset file.
 pub fn sha256_file(path: impl AsRef<Path>) -> Result<String, GeoDataError> {
     use std::io::Read;
+    use sha2::Digest;
     let mut file = std::fs::File::open(path).map_err(|e| GeoDataError::Gdal(e.to_string()))?;
     let mut hasher = sha2::Sha256::new();
     let mut buffer = [0_u8; 1024 * 1024];
     loop {
         let count = file.read(&mut buffer).map_err(|e| GeoDataError::Gdal(e.to_string()))?;
         if count == 0 { break; }
-        sha2::Digest::update(&mut hasher, &buffer[..count]);
+        hasher.update(&buffer[..count]);
     }
-    Ok(format!("{:x}", sha2::Digest::finalize(hasher)))
+    Ok(format!("{:x}", hasher.finalize()))
 }
