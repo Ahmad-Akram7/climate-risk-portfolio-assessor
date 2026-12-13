@@ -60,7 +60,6 @@ impl ExceedanceCurve {
     }
 }
 
-
 /// Empirical annual probability of at least one event, derived from complete years.
 ///
 /// Input years must be independently classified as event/no-event after event
@@ -96,8 +95,7 @@ impl AnnualOccurrenceEstimate {
         let z2 = z * z;
         let denominator = 1.0 + z2 / n;
         let center = (p + z2 / (2.0 * n)) / denominator;
-        let half_width =
-            z * (p * (1.0 - p) / n + z2 / (4.0 * n * n)).sqrt() / denominator;
+        let half_width = z * (p * (1.0 - p) / n + z2 / (4.0 * n * n)).sqrt() / denominator;
 
         Ok(Self {
             observed_years,
@@ -178,10 +176,16 @@ impl fmt::Display for RiskError {
                 write!(f, "curve must explicitly span probability 0 to 1")
             }
             Self::CatalogueCompletenessNotAssessed => {
-                write!(f, "event catalogue completeness must be assessed before estimating probability")
+                write!(
+                    f,
+                    "event catalogue completeness must be assessed before estimating probability"
+                )
             }
             Self::InvalidAnnualObservationCounts => {
-                write!(f, "observed years must be positive and event years cannot exceed observed years")
+                write!(
+                    f,
+                    "observed years must be positive and event years cannot exceed observed years"
+                )
             }
             Self::InvalidTimeHorizon => {
                 write!(f, "time horizon must be finite and non-negative")
@@ -265,15 +269,13 @@ mod tests {
     }
 }
 
-
 #[cfg(test)]
 mod annual_occurrence_tests {
     use super::*;
 
     #[test]
     fn estimates_empirical_annual_probability_from_complete_years() {
-        let estimate =
-            AnnualOccurrenceEstimate::from_complete_year_counts(100, 10, true).unwrap();
+        let estimate = AnnualOccurrenceEstimate::from_complete_year_counts(100, 10, true).unwrap();
         assert!((estimate.annual_probability() - 0.1).abs() < 1e-12);
         let (lower, upper) = estimate.annual_probability_interval_95();
         assert!(lower < 0.1 && upper > 0.1);
@@ -292,8 +294,7 @@ mod annual_occurrence_tests {
 
     #[test]
     fn zero_observed_event_years_has_nonzero_upper_uncertainty() {
-        let estimate =
-            AnnualOccurrenceEstimate::from_complete_year_counts(30, 0, true).unwrap();
+        let estimate = AnnualOccurrenceEstimate::from_complete_year_counts(30, 0, true).unwrap();
         let (lower, upper) = estimate.annual_probability_interval_95();
         assert_eq!(lower, 0.0);
         assert!(upper > 0.0);
