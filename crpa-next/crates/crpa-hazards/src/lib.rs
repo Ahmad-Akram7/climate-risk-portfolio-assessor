@@ -348,6 +348,14 @@ mod tests {
     }
 
     #[test]
+    fn classifier_rejects_year_zero() {
+        assert_eq!(
+            classify_mcd64a1_year(0, &[]),
+            Err(Mcd64Error::InvalidYear(0))
+        );
+    }
+
+    #[test]
     fn missing_months_and_partial_collection_years_are_incomplete() {
         let mut samples = year(2024);
         samples.remove(4);
@@ -600,12 +608,31 @@ mod tests {
             ));
         }
 
-        let mut reserved = year(2024);
-        reserved[0].qa |= 0b1110_0000;
-        assert!(matches!(
-            classify_mcd64a1_year(2024, &reserved),
-            Err(Mcd64Error::ReservedSpecialCondition { month: 1, code: 7 })
-        ));
+        for code in 6..=7 {
+            let mut burned = year(2024);
+            burned[0].burn_date = 5;
+            burned[0].qa |= code << 5;
+            assert!(matches!(
+                classify_mcd64a1_year(2024, &burned),
+                Err(Mcd64Error::ReservedSpecialCondition { month: 1, code: found }) if found == code
+            ));
+
+            let mut unmapped = year(2024);
+            unmapped[0].burn_date = -1;
+            unmapped[0].qa = 0b0000_0001 | (code << 5);
+            assert!(matches!(
+                classify_mcd64a1_year(2024, &unmapped),
+                Err(Mcd64Error::ReservedSpecialCondition { month: 1, code: found }) if found == code
+            ));
+
+            let mut water = year(2024);
+            water[0].burn_date = -2;
+            water[0].qa = code << 5;
+            assert!(matches!(
+                classify_mcd64a1_year(2024, &water),
+                Err(Mcd64Error::ReservedSpecialCondition { month: 1, code: found }) if found == code
+            ));
+        }
     }
 
     #[test]
@@ -624,6 +651,50 @@ mod tests {
 
     #[test]
     fn rejects_inconsistent_public_annual_summaries() {
+        let invalid_cases = [
+            AnnualPixelSummary {
+                year: 2024,
+                status: AnnualBurnStatus::Burned,
+                valid_months: 12,
+                burned_months: 0,
+            },
+            AnnualPixelSummary {
+                year: 2025,
+                status: AnnualBurnStatus::Unburned,
+                valid_months: 11,
+                burned_months: 0,
+            },
+            AnnualPixelSummary {
+                year: 2026,
+                status: AnnualBurnStatus::Incomplete,
+                valid_months: 12,
+                burned_months: 0,
+            },
+            AnnualPixelSummary {
+                year: 2027,
+                status: AnnualBurnStatus::Water,
+                valid_months: 0,
+                burned_months: 1,
+            },
+        ];
+        for invalid in invalid_cases {
+            assert_eq!(
+                AnnualBurnHistory::from_summaries(&[invalid]),
+                Err(Mcd64Error::InvalidAnnualSummary(invalid.year))
+            );
+        }
+
+        let valid = AnnualPixelSummary {
+            year: 2024,
+            status: AnnualBurnStatus::Unburned,
+            valid_months: 12,
+            burned_months: 0,
+        };
+        assert_eq!(
+            AnnualBurnHistory::from_summaries(&[valid, valid]),
+            Err(Mcd64Error::DuplicateYear(2024))
+        );
+
         let invalid = AnnualPixelSummary {
             year: 2024,
             status: AnnualBurnStatus::Burned,
