@@ -128,3 +128,12 @@ Use bootstrap, likelihood intervals, posterior distributions or Monte Carlo only
 - EAL tests cover complete curves, partial curves, tail policies and currency consistency.
 - Loss outputs are blocked for incompatible vulnerability taxonomy or missing required asset fields.
 - Repeated runs with fixed inputs and seed are reproducible.
+
+
+## 8. NASA POWER daily series
+
+NASA POWER provides a free public daily point API with UTC time series extending from 1981 to near real time. CRPA may use its temperature, precipitation, 10 m wind-speed and humidity parameters for historical climate context and annual-extreme extraction.
+
+The API's meteorological grid is coarse relative to individual buildings (the provider documents a global 0.5-degree grid for the daily service, while parameter source resolution can differ). It is not an on-site weather station and must not be presented as asset-scale design wind or local flood depth. Record parameter, units, source product, API version, date range, coordinate and fill-value semantics. Cache requests by provider grid cell and period rather than repeating identical requests for nearby assets.
+
+The first adapter preserves provider fill values as missing observations. It does not convert missing values to zero, fit extreme-value distributions, or produce loss estimates.

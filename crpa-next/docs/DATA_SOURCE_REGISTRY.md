@@ -20,8 +20,8 @@
 | Flood monitoring / events | Copernicus Global Flood Monitoring (GFM) | Free CEMS service; REST APIs and OGC WMS documented | Satellite-observed flood extent and event monitoring | Observation record and cloud/sensor limitations; not a complete historical flood inventory or depth-damage model |
 | Flood forecasting / hydrology | Copernicus GloFAS | Free data access through Copernicus Early Warning Data Store; account/terms may apply | River discharge forecasts and reanalysis/reforecast products where available | Discharge is not inundation depth; requires hydrologic/hydraulic interpretation and model-version metadata |
 | Flood damage relationship | World Bank / JRC Global Flood Depth-Damage Functions | Public dataset under Open Database License; XLSX database and methodology report | Broad screening-level fractional damage curves and maximum damage values, with geography/occupancy distinctions | Literature-derived global curves are not locally calibrated for every building; do not call them validated for an individual asset |
-| Historical precipitation / flood trigger | NASA GPM IMERG | Public NASA product distribution; some download routes require Earthdata/PPS registration | Precipitation history, storm accumulation and trigger analysis | Satellite precipitation is not flood extent or flood probability; record product run, latency, scale and uncertainty |
-| Wind / heat / rainfall climatology | Copernicus ERA5 / ERA5-Land | Free CDS access; account and acceptance of dataset terms required; API access | Hourly historical meteorological variables, including 10 m wind components, gust, 2 m temperature and precipitation | Reanalysis is gridded model-assimilated data, not an on-site anemometer or building-level measurement; account for resolution, bias and extremes |
+| Wind / heat / rainfall climatology | Copernicus ERA5 / ERA5-Land | Public NASA product distribution; some download routes require Earthdata/PPS registration | Precipitation history, storm accumulation and trigger analysis | Satellite precipitation is not flood extent or flood probability; record product run, latency, scale and uncertainty |
+| Daily wind / heat / rainfall history | NASA POWER Daily Point API | Free public API; no API key; UTC daily point time series from 1981 to near real time; parameter-specific source resolution | Free CDS access; account and acceptance of dataset terms required; API access | Hourly historical meteorological variables, including 10 m wind components, gust, 2 m temperature and precipitation | Reanalysis is gridded model-assimilated data, not an on-site anemometer or building-level measurement; account for resolution, bias and extremes |
 | Tropical cyclone wind events | NOAA NCEI IBTrACS | Public downloadable CSV, NetCDF and shapefile products | Historical global tropical-cyclone tracks and intensity attributes | Best-track wind is not a local building gust; basin/agency differences and historical observing-system changes matter |
 | Active wildfire observations | NASA FIRMS | Free MAP_KEY registration required for API/map services | Active-fire detections and near-real-time monitoring | Detection points are not burned area, annual burn probability, fire intensity at an asset or damage |
 | Historical burned area | NASA MODIS MCD64A1 Collection 6.1 | Public NASA LP DAAC product; global monthly 500 m burned-area and QA layers | Annual burned-area history and per-pixel observation-validity tracking | Burned-area omission/commission, small fires and valid-observation periods matter; never count missing/invalid pixels as unburned |
@@ -32,10 +32,11 @@
 ## Initial integration order
 
 ### Stage A — no-secret public connectors
-1. USGS ComCat query adapter as a small, testable HTTP/API vertical slice.
+1. NASA POWER daily point API for historical temperature, precipitation, wind-speed and humidity series.
 2. ERA5 CDS metadata/request adapter. Dataset request execution must support user-supplied credentials and terms acceptance without embedding secrets.
 3. NOAA IBTrACS versioned bulk-file manifest and parser.
 4. JRC flood map catalogue metadata and GloFAS/GFM service metadata adapters.
+5. USGS ComCat remains an optional seismic extension, not a core climate-risk input.
 
 ### Stage B — key/account-backed connectors
 5. NASA FIRMS connector using a user-supplied MAP_KEY.
@@ -77,5 +78,6 @@ API credentials must be supplied through environment variables or a secrets mana
 - NASA FIRMS API: https://firms.modaps.eosdis.nasa.gov/content/academy/data_api/firms_api_use.html
 - NASA MCD64A1: https://ladsweb.modaps.eosdis.nasa.gov/missions-and-measurements/products/MCD64A1
 - NASA GPM IMERG: https://gpm.nasa.gov/data/imerg
-- USGS ComCat API: https://earthquake.usgs.gov/fdsnws/event/1/
+- NASA POWER Daily API: https://power.larc.nasa.gov/docs/services/api/temporal/daily/
+- USGS ComCat API (optional seismic extension): https://earthquake.usgs.gov/fdsnws/event/1/
 - GEM vulnerability documentation: https://docs.openquake.org/vulnerability/overview.html

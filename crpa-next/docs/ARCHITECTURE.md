@@ -103,6 +103,6 @@ Before multi-user deployment: proper identity and session management, per-user a
 
 The target workspace includes a dedicated `crpa-sources` crate (or an equivalent isolated source-adapter module) between external providers and ingestion. It owns provider-specific HTTP/API contracts, authentication modes, throttling, retries, raw-response capture, schema drift detection and source retrieval manifests. It does not own scientific interpretation.
 
-Provider adapters return raw/versioned observations plus metadata; hazard modules transform these into typed intensity, event and probability records. Every adapter must work with bounded requests and recorded fixtures. Live services are integration-tested separately and are never required for deterministic unit tests.
+NASA POWER is the first core climate-data adapter; USGS ComCat is retained only as an optional seismic extension. Provider adapters return raw/versioned observations plus metadata; hazard modules transform these into typed intensity, event and probability records. Every adapter must work with bounded requests and recorded fixtures. Live services are integration-tested separately and are never required for deterministic unit tests.
 
 Secrets are supplied at runtime through environment variables or a secrets manager. A free API key is still a secret and must never be stored in source code, committed files, fixtures or logs.
