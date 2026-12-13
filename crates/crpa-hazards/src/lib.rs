@@ -42,7 +42,8 @@ impl HazardMeasure {
         }
     }
 
-    fn compatible_hazard(self, hazard: Hazard) -> bool {
+    /// Whether this intensity measure belongs to the supplied hazard family.
+    pub fn compatible_hazard(self, hazard: Hazard) -> bool {
         matches!(
             (self, hazard),
             (Self::FloodDepth | Self::FloodVelocity, Hazard::Flood)
@@ -55,7 +56,8 @@ impl HazardMeasure {
         )
     }
 
-    fn validate_value(self, value: f64) -> Result<(), HazardError> {
+    /// Validate a raw intensity against the supported physical/statistical domain.
+    pub fn validate_value(self, value: f64) -> Result<(), HazardError> {
         if !value.is_finite() {
             return Err(HazardError::InvalidValue("sample is not finite".into()));
         }
@@ -234,7 +236,8 @@ impl HazardLayer {
     }
 }
 
-fn validate_temporal_basis(basis: &TemporalBasis) -> Result<(), HazardError> {
+/// Validate temporal metadata without inferring dates, frequencies, or scenarios.
+pub fn validate_temporal_basis(basis: &TemporalBasis) -> Result<(), HazardError> {
     match basis {
         TemporalBasis::Observed { start_date, end_date } => {
             if !is_iso_date(start_date) || !is_iso_date(end_date) || start_date > end_date {

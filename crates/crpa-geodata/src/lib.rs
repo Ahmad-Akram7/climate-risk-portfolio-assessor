@@ -295,6 +295,11 @@ impl FileHazardLayer {
         {
             return Err(GeoDataError::InvalidGeometry("hazard layer provenance fields cannot be blank".into()));
         }
+        if !metadata.measure.compatible_hazard(metadata.hazard) {
+            return Err(GeoDataError::InvalidGeometry("hazard family and intensity measure are incompatible".into()));
+        }
+        crpa_hazards::validate_temporal_basis(&metadata.temporal_basis)
+            .map_err(|e| GeoDataError::InvalidGeometry(e.to_string()))?;
         if metadata.unit != metadata.measure.canonical_unit() {
             return Err(GeoDataError::InvalidGeometry(format!(
                 "unit mismatch for {:?}: expected {}, received {}",
@@ -353,6 +358,10 @@ impl FileHazardLayer {
             return Err(GeoDataError::InvalidGeometry("PROJ returned a non-finite coordinate".into()));
         }
         let sample = sample_raster(&self.path, self.band, xs[0], ys[0])?;
+        if let RasterSample::Value(value) = sample {
+            self.metadata.measure.validate_value(value)
+                .map_err(|e| GeoDataError::InvalidGeometry(e.to_string()))?;
+        }
         Ok(AssetHazardSample {
             asset_id: asset_id.into(),
             layer_id: self.metadata.layer_id.clone(),
