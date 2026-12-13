@@ -290,8 +290,8 @@ mod tests {
         let payload: ComcatFeatureCollection = serde_json::from_str(FIXTURE).unwrap();
         let feature = payload.features.into_iter().next().unwrap();
         let point = GeoPoint::new(
-            feature.geometry.coordinates[0],
-            feature.geometry.coordinates[1],
+            feature.geometry.as_ref().unwrap().coordinates[0],
+            feature.geometry.as_ref().unwrap().coordinates[1],
         )
         .unwrap();
         assert_eq!(feature.id, "us7000abcd");
