@@ -2,6 +2,10 @@
 
 A ground-up Rust rebuild of the Climate Risk Portfolio Assessor. The existing Python application remains intact; this is an isolated implementation track.
 
+## License
+
+This workspace is proprietary under the repository-level `LICENSE`. Its Cargo package metadata uses `LicenseRef-Proprietary`; third-party datasets and APIs retain their own terms.
+
 ## Principles
 - Evidence before estimates: every result carries source, model, applicability and uncertainty metadata.
 - No silent defaults: missing asset and hazard attributes remain missing and are reported.
