@@ -80,7 +80,7 @@ The legacy Python API currently uses process-local in-memory jobs and rate limit
 
 ## Scientific review
 
-An independent research agent reviewed the MCD64A1 core against the official LP DAAC Collection 6.1 user guide and Earth Engine catalogue. Its first pass identified the missing-month, year-bound, reserved-bit/special-code and public-summary issues. Those were addressed, and a follow-up pass confirmed the principal QA and strict-denominator rules while identifying year-zero acceptance; year zero was then rejected and regression tests were added. The final re-review of that last patch is pending.
+An independent research agent reviewed the MCD64A1 core against the official LP DAAC Collection 6.1 user guide and Earth Engine catalogue. Its first pass identified the missing-month, year-bound, reserved-bit/special-code and public-summary issues. Those were addressed, and a follow-up pass confirmed the principal QA and strict-denominator rules while identifying year-zero acceptance; year zero was then rejected and regression tests were added. The third independent review found no remaining concrete correctness defects in the reviewed MCD64A1 logic. It identified three low-severity test-coverage gaps (classifier year-zero regression, reserved-code 6/7 matrix, and malformed annual-summary/duplicate-year cases); those tests were added in commit 641307551852545aa7d3fb8fa64e1678c0ca26a3. CI for that final test-only patch is pending.
 
 The strict annual statistic is:
 
