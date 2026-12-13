@@ -12,6 +12,21 @@ A dataset answering one question must not be silently used as if it answered all
 
 ## 2. Probability methods by evidence type
 
+### 2.0 Empirical annual occurrence from complete historical years
+
+For a defined event threshold, first reduce the deduplicated and declustered event catalogue to one binary record per valid observation year: at least one qualifying event or none. If k of n complete years contain an event:
+
+    p_hat = k / n
+
+CRPA's initial estimator reports a 95% Wilson score interval for this annual Bernoulli occurrence probability. For a horizon of H years, the stationary independent-year transformation is:
+
+    P(at least one event in H years) = 1 - (1 - p_hat)^H
+
+The interval endpoints are transformed by the same monotonic expression. This method requires an explicit completeness assessment, a stable event definition, valid-year denominator and deduplicated/declustered events. It estimates occurrence of one or more events per year; it does not estimate the number of events within a year or event intensity. Independence and stationarity are assumptions, not facts. If trends, clustering or regime changes are material, suppress the multi-year extrapolation or use a separately validated nonstationary model.
+
+The empirical reciprocal 1/p_hat may be shown as an empirical return period only when p_hat is nonzero, and must not be confused with a fitted extreme-value return level.
+
+
 ### 2.1 Published return-period / annual-exceedance maps
 
 When a provider supplies a return period T under a defined annual-exceedance convention, CRPA may use AEP = 1/T only after verifying the product documentation, event definition, time basis and stationarity assumptions. Preserve the provider's original convention. Do not infer a return period from a map legend that merely labels scenario magnitude.

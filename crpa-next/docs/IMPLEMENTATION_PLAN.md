@@ -106,7 +106,7 @@ The original milestone order is refined so that data acquisition, event semantic
 ### Milestone 3 — observed hazard history and probability
 - [ ] Build a typed event catalogue with event identity, footprint, time, intensity, source and completeness metadata.
 - [ ] Implement event declustering and duplicate-source reconciliation.
-- [ ] Implement empirical event-rate estimates with completeness gates and interval estimates.
+- [x] Implement empirical annual occurrence probability from complete-year counts with a 95% Wilson interval and stationary multi-year transformation.\n- [ ] Implement event-rate estimates for multiple events/year with completeness gates and interval estimates.
 - [ ] Implement annual maxima / POT extraction and extreme-value diagnostics for gridded time series.
 - [ ] Validate return-period/AEP semantics for each source before conversion.
 - [ ] Report stationarity, sample-size and observation-coverage limitations.
