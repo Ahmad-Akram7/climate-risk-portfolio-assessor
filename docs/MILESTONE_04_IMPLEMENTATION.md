@@ -22,4 +22,10 @@ The `crpa-geodata` crate introduces a GDAL-backed boundary for:
 
 ## Verification status
 
-This commit adds the adapter source and workspace registration. A successful remote compile/test/Clippy run is still required before marking the milestone accepted. Integration fixtures and versioned real hazard datasets remain outstanding.
+- GitHub Actions: https://github.com/Ahmad-Akram7/climate-risk-portfolio-assessor/actions/runs/49099360064
+- `cargo test --workspace`: passed.
+- `cargo clippy --workspace --all-targets`: passed.
+- CI installs the GDAL development runtime before compiling. The Rust GDAL binding is pinned to the 0.19 series to match the runner's GDAL 3.12 installation.
+- These checks validate compilation and existing unit tests. They do not establish scientific validity or verify results against production hazard rasters.
+
+Integration fixtures and versioned real hazard datasets remain outstanding. The GeoPackage adapter converts common scalar fields to JSON-native values; uncommon GDAL field types are retained as debug-formatted strings and require a typed mapping pass before being used in quantitative workflows.
