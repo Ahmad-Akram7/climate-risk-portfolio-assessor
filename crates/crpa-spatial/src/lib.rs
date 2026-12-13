@@ -444,6 +444,8 @@ mod tests {
         let joined = overlay_points_on_polygons(&points, &polygons);
         assert_eq!(joined, vec![
             PointPolygonAssignment { point_id:"inside".into(), polygon_id:"zone-1".into() },
+            // The point is excluded from zone-1's hole but remains inside zone-2.
+            PointPolygonAssignment { point_id:"hole".into(), polygon_id:"zone-2".into() },
             PointPolygonAssignment { point_id:"edge".into(), polygon_id:"zone-1".into() },
             PointPolygonAssignment { point_id:"overlap".into(), polygon_id:"zone-1".into() },
             PointPolygonAssignment { point_id:"overlap".into(), polygon_id:"zone-2".into() },
