@@ -22,18 +22,26 @@ pub struct ComcatQuery {
 impl ComcatQuery {
     pub fn validate(&self) -> Result<(), SourceError> {
         if !valid_date(&self.start_date) || !valid_date(&self.end_date) {
-            return Err(SourceError::InvalidQuery("dates must use YYYY-MM-DD".into()));
+            return Err(SourceError::InvalidQuery(
+                "dates must use YYYY-MM-DD".into(),
+            ));
         }
         if self.start_date > self.end_date {
-            return Err(SourceError::InvalidQuery("start_date must not follow end_date".into()));
+            return Err(SourceError::InvalidQuery(
+                "start_date must not follow end_date".into(),
+            ));
         }
         if let Some(magnitude) = self.min_magnitude {
             if !magnitude.is_finite() || !(-2.0..=10.0).contains(&magnitude) {
-                return Err(SourceError::InvalidQuery("min_magnitude must be finite and between -2 and 10".into()));
+                return Err(SourceError::InvalidQuery(
+                    "min_magnitude must be finite and between -2 and 10".into(),
+                ));
             }
         }
         if self.limit == 0 || self.limit > 20_000 {
-            return Err(SourceError::InvalidQuery("limit must be between 1 and 20000".into()));
+            return Err(SourceError::InvalidQuery(
+                "limit must be between 1 and 20000".into(),
+            ));
         }
         Ok(())
     }
@@ -41,8 +49,14 @@ impl ComcatQuery {
 
 fn valid_date(value: &str) -> bool {
     let b = value.as_bytes();
-    if b.len() != 10 || b[4] != b'-' || b[7] != b'-'
-        || !b.iter().enumerate().all(|(i, c)| i == 4 || i == 7 || c.is_ascii_digit()) {
+    if b.len() != 10
+        || b[4] != b'-'
+        || b[7] != b'-'
+        || !b
+            .iter()
+            .enumerate()
+            .all(|(i, c)| i == 4 || i == 7 || c.is_ascii_digit())
+    {
         return false;
     }
     let month = value[5..7].parse::<u8>().ok();
@@ -89,7 +103,11 @@ pub struct ComcatClient {
 impl ComcatClient {
     pub fn new() -> Result<Self, SourceError> {
         let client = Client::builder()
-            .user_agent(concat!("CRPA-Next/", env!("CARGO_PKG_VERSION"), " (public-data-client)"))
+            .user_agent(concat!(
+                "CRPA-Next/",
+                env!("CARGO_PKG_VERSION"),
+                " (public-data-client)"
+            ))
             .connect_timeout(Duration::from_secs(10))
             .timeout(Duration::from_secs(60))
             .build()
@@ -131,14 +149,14 @@ impl ComcatClient {
         for feature in payload.features {
             let coordinates = feature.geometry.map(|geometry| geometry.coordinates);
             let location = match coordinates.as_deref() {
-                Some(values) if values.len() >= 2 => Some(
-                    GeoPoint::new(values[0], values[1]).map_err(|e| {
+                Some(values) if values.len() >= 2 => {
+                    Some(GeoPoint::new(values[0], values[1]).map_err(|e| {
                         SourceError::InvalidResponse(format!(
                             "event {} has invalid coordinates: {e}",
                             feature.id
                         ))
-                    })?
-                ),
+                    })?)
+                }
                 _ => None,
             };
             events.push(ComcatEvent {
@@ -150,7 +168,9 @@ impl ComcatClient {
                 significance: feature.properties.sig,
                 event_type: feature.properties.event_type,
                 location,
-                depth_km: coordinates.as_deref().and_then(|values| values.get(2).copied()),
+                depth_km: coordinates
+                    .as_deref()
+                    .and_then(|values| values.get(2).copied()),
                 event_url: feature.properties.url,
             });
         }
@@ -212,7 +232,10 @@ struct ComcatGeometry {
 pub enum SourceError {
     InvalidQuery(String),
     Transport(String),
-    HttpStatus { status: StatusCode, body_excerpt: String },
+    HttpStatus {
+        status: StatusCode,
+        body_excerpt: String,
+    },
     InvalidResponse(String),
 }
 
@@ -221,7 +244,10 @@ impl fmt::Display for SourceError {
         match self {
             Self::InvalidQuery(message) => write!(f, "invalid ComCat query: {message}"),
             Self::Transport(message) => write!(f, "source transport error: {message}"),
-            Self::HttpStatus { status, body_excerpt } => write!(f, "source returned HTTP {status}: {body_excerpt}"),
+            Self::HttpStatus {
+                status,
+                body_excerpt,
+            } => write!(f, "source returned HTTP {status}: {body_excerpt}"),
             Self::InvalidResponse(message) => write!(f, "invalid source response: {message}"),
         }
     }
@@ -263,7 +289,11 @@ mod tests {
     fn parses_recorded_comcat_geojson_fixture() {
         let payload: ComcatFeatureCollection = serde_json::from_str(FIXTURE).unwrap();
         let feature = payload.features.into_iter().next().unwrap();
-        let point = GeoPoint::new(feature.geometry.coordinates[0], feature.geometry.coordinates[1]).unwrap();
+        let point = GeoPoint::new(
+            feature.geometry.coordinates[0],
+            feature.geometry.coordinates[1],
+        )
+        .unwrap();
         assert_eq!(feature.id, "us7000abcd");
         assert_eq!(feature.properties.mag, Some(5.2));
         assert_eq!(point.longitude(), 73.1);
