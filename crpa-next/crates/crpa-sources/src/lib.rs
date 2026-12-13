@@ -613,9 +613,13 @@ mod power_tests {
 /// NASA FIRMS standard-processing and near-real-time products supported by the area API.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum FirmsProduct {
-    ModisStandard, ModisNearRealTime,
-    ViirsNoaa20Standard, ViirsNoaa20NearRealTime,
-    ViirsNoaa21NearRealTime, ViirsSnppStandard, ViirsSnppNearRealTime,
+    ModisStandard,
+    ModisNearRealTime,
+    ViirsNoaa20Standard,
+    ViirsNoaa20NearRealTime,
+    ViirsNoaa21NearRealTime,
+    ViirsSnppStandard,
+    ViirsSnppNearRealTime,
 }
 impl FirmsProduct {
     fn api_name(self) -> &'static str {
@@ -631,112 +635,226 @@ impl FirmsProduct {
     }
 }
 #[derive(Debug, Clone, Copy, PartialEq)]
-pub struct FirmsBoundingBox { pub west:f64, pub south:f64, pub east:f64, pub north:f64 }
+pub struct FirmsBoundingBox {
+    pub west: f64,
+    pub south: f64,
+    pub east: f64,
+    pub north: f64,
+}
 impl FirmsBoundingBox {
     fn validate(self) -> Result<(), SourceError> {
-        let v=[self.west,self.south,self.east,self.north];
-        if v.iter().any(|x|!x.is_finite()) || self.west < -180.0 || self.east > 180.0
-            || self.south < -90.0 || self.north > 90.0 || self.west >= self.east
-            || self.south >= self.north || self.east-self.west > 60.0
-            || self.north-self.south > 60.0 {
-            return Err(SourceError::InvalidQuery("FIRMS bbox must be finite, ordered WGS84 bounds no wider than 60 degrees".into()));
+        let v = [self.west, self.south, self.east, self.north];
+        if v.iter().any(|x| !x.is_finite())
+            || self.west < -180.0
+            || self.east > 180.0
+            || self.south < -90.0
+            || self.north > 90.0
+            || self.west >= self.east
+            || self.south >= self.north
+            || self.east - self.west > 60.0
+            || self.north - self.south > 60.0
+        {
+            return Err(SourceError::InvalidQuery(
+                "FIRMS bbox must be finite, ordered WGS84 bounds no wider than 60 degrees".into(),
+            ));
         }
         Ok(())
     }
-    fn api_value(self)->String { format!("{},{},{},{}",self.west,self.south,self.east,self.north) }
+    fn api_value(self) -> String {
+        format!("{},{},{},{}", self.west, self.south, self.east, self.north)
+    }
 }
 #[derive(Debug, Clone, PartialEq)]
 pub struct FirmsAreaQuery {
-    pub product:FirmsProduct, pub bbox:FirmsBoundingBox, pub day_range:u8, pub start_date:Option<String>,
+    pub product: FirmsProduct,
+    pub bbox: FirmsBoundingBox,
+    pub day_range: u8,
+    pub start_date: Option<String>,
 }
 impl FirmsAreaQuery {
-    pub fn validate(&self)->Result<(),SourceError>{
+    pub fn validate(&self) -> Result<(), SourceError> {
         self.bbox.validate()?;
-        if !(1..=5).contains(&self.day_range){return Err(SourceError::InvalidQuery("FIRMS day_range must be 1..=5".into()));}
-        if let Some(date)=&self.start_date { if !valid_date(date){return Err(SourceError::InvalidQuery("FIRMS date must use YYYY-MM-DD".into()));} }
+        if !(1..=5).contains(&self.day_range) {
+            return Err(SourceError::InvalidQuery(
+                "FIRMS day_range must be 1..=5".into(),
+            ));
+        }
+        if let Some(date) = &self.start_date {
+            if !valid_date(date) {
+                return Err(SourceError::InvalidQuery(
+                    "FIRMS date must use YYYY-MM-DD".into(),
+                ));
+            }
+        }
         Ok(())
     }
 }
 #[derive(Debug, Clone, PartialEq)]
 pub struct FirmsDetection {
-    pub latitude:f64, pub longitude:f64, pub acquisition_date:String,
-    pub acquisition_time_utc:Option<String>, pub satellite:Option<String>, pub instrument:Option<String>,
-    pub confidence:Option<String>, pub version:Option<String>, pub frp_mw:Option<f64>,
-    pub brightness:Option<f64>, pub bright_ti4:Option<f64>, pub bright_ti5:Option<f64>,
-    pub bright_t31:Option<f64>, pub daynight:Option<String>,
+    pub latitude: f64,
+    pub longitude: f64,
+    pub acquisition_date: String,
+    pub acquisition_time_utc: Option<String>,
+    pub satellite: Option<String>,
+    pub instrument: Option<String>,
+    pub confidence: Option<String>,
+    pub version: Option<String>,
+    pub frp_mw: Option<f64>,
+    pub brightness: Option<f64>,
+    pub bright_ti4: Option<f64>,
+    pub bright_ti5: Option<f64>,
+    pub bright_t31: Option<f64>,
+    pub daynight: Option<String>,
 }
 #[derive(Debug, Clone, PartialEq)]
 pub struct FirmsBatch {
-    pub provider:&'static str, pub query:FirmsAreaQuery, pub retrieved_at_unix_ms:u128,
-    pub detections:Vec<FirmsDetection>,
+    pub provider: &'static str,
+    pub query: FirmsAreaQuery,
+    pub retrieved_at_unix_ms: u128,
+    pub detections: Vec<FirmsDetection>,
 }
 /// NASA FIRMS client. Supply a free MAP_KEY from a secret store at runtime.
 /// The key is never included in error messages or batch metadata.
 #[derive(Clone)]
-pub struct FirmsClient { client:Client, map_key:String }
+pub struct FirmsClient {
+    client: Client,
+    map_key: String,
+}
 impl FirmsClient {
-    pub fn new(map_key:impl Into<String>)->Result<Self,SourceError>{
-        let map_key=map_key.into();
-        if map_key.is_empty() || !map_key.bytes().all(|b|b.is_ascii_alphanumeric()){
-            return Err(SourceError::InvalidQuery("FIRMS MAP_KEY must be a non-empty alphanumeric secret".into()));
+    pub fn new(map_key: impl Into<String>) -> Result<Self, SourceError> {
+        let map_key = map_key.into();
+        if map_key.is_empty() || !map_key.bytes().all(|b| b.is_ascii_alphanumeric()) {
+            return Err(SourceError::InvalidQuery(
+                "FIRMS MAP_KEY must be a non-empty alphanumeric secret".into(),
+            ));
         }
-        let client=Client::builder()
-            .user_agent(concat!("CRPA-Next/",env!("CARGO_PKG_VERSION")," (NASA-FIRMS-client)"))
-            .connect_timeout(Duration::from_secs(10)).timeout(Duration::from_secs(90))
-            .build().map_err(|_|SourceError::Transport("could not initialize HTTP client".into()))?;
-        Ok(Self{client,map_key})
+        let client = Client::builder()
+            .user_agent(concat!(
+                "CRPA-Next/",
+                env!("CARGO_PKG_VERSION"),
+                " (NASA-FIRMS-client)"
+            ))
+            .connect_timeout(Duration::from_secs(10))
+            .timeout(Duration::from_secs(90))
+            .build()
+            .map_err(|_| SourceError::Transport("could not initialize HTTP client".into()))?;
+        Ok(Self { client, map_key })
     }
-    pub async fn fetch_area(&self,query:FirmsAreaQuery)->Result<FirmsBatch,SourceError>{
+    pub async fn fetch_area(&self, query: FirmsAreaQuery) -> Result<FirmsBatch, SourceError> {
         query.validate()?;
-        let bbox=query.bbox.api_value();
-        let days=query.day_range.to_string();
-        let url=match &query.start_date{
-            Some(date)=>format!("https://firms.modaps.eosdis.nasa.gov/api/area/csv/{}/{}/{}/{}/{}",self.map_key,query.product.api_name(),bbox,days,date),
-            None=>format!("https://firms.modaps.eosdis.nasa.gov/api/area/csv/{}/{}/{}/{}",self.map_key,query.product.api_name(),bbox,days),
+        let bbox = query.bbox.api_value();
+        let days = query.day_range.to_string();
+        let url = match &query.start_date {
+            Some(date) => format!(
+                "https://firms.modaps.eosdis.nasa.gov/api/area/csv/{}/{}/{}/{}/{}",
+                self.map_key,
+                query.product.api_name(),
+                bbox,
+                days,
+                date
+            ),
+            None => format!(
+                "https://firms.modaps.eosdis.nasa.gov/api/area/csv/{}/{}/{}/{}",
+                self.map_key,
+                query.product.api_name(),
+                bbox,
+                days
+            ),
         };
-        let response=self.client.get(url).send().await
-            .map_err(|_|SourceError::Transport("NASA FIRMS request failed; credential-bearing URL omitted".into()))?;
-        let status=response.status();
-        if !status.is_success(){return Err(SourceError::HttpStatus{status,body_excerpt:"NASA FIRMS response body omitted to protect credentials".into()});}
-        let body=response.text().await.map_err(|_|SourceError::InvalidResponse("could not read NASA FIRMS CSV response".into()))?;
-        let detections=parse_firms_csv(&body)?;
-        Ok(FirmsBatch{provider:"NASA FIRMS",query,retrieved_at_unix_ms:now_unix_ms(),detections})
+        let response = self.client.get(url).send().await.map_err(|_| {
+            SourceError::Transport(
+                "NASA FIRMS request failed; credential-bearing URL omitted".into(),
+            )
+        })?;
+        let status = response.status();
+        if !status.is_success() {
+            return Err(SourceError::HttpStatus {
+                status,
+                body_excerpt: "NASA FIRMS response body omitted to protect credentials".into(),
+            });
+        }
+        let body = response.text().await.map_err(|_| {
+            SourceError::InvalidResponse("could not read NASA FIRMS CSV response".into())
+        })?;
+        let detections = parse_firms_csv(&body)?;
+        Ok(FirmsBatch {
+            provider: "NASA FIRMS",
+            query,
+            retrieved_at_unix_ms: now_unix_ms(),
+            detections,
+        })
     }
 }
-fn parse_firms_csv(input:&str)->Result<Vec<FirmsDetection>,SourceError>{
-    let mut reader=csv::ReaderBuilder::new().flexible(true).from_reader(input.as_bytes());
-    let headers=reader.headers().map_err(|e|SourceError::InvalidResponse(format!("invalid FIRMS CSV header: {e}")))?.clone();
-    let index=|name:&str|headers.iter().position(|h|h==name);
-    let lat_i=index("latitude").ok_or_else(||SourceError::InvalidResponse("FIRMS CSV omitted latitude".into()))?;
-    let lon_i=index("longitude").ok_or_else(||SourceError::InvalidResponse("FIRMS CSV omitted longitude".into()))?;
-    let date_i=index("acq_date").ok_or_else(||SourceError::InvalidResponse("FIRMS CSV omitted acq_date".into()))?;
-    let mut output=Vec::new();
-    for row in reader.records(){
-        let row=row.map_err(|e|SourceError::InvalidResponse(format!("invalid FIRMS CSV record: {e}")))?;
-        let field=|name:&str|index(name).and_then(|i|row.get(i));
-        let required_number=|raw:Option<&str>,name:&str|->Result<f64,SourceError>{
-            raw.and_then(|s|s.parse::<f64>().ok()).filter(|v|v.is_finite())
-                .ok_or_else(||SourceError::InvalidResponse(format!("FIRMS record has invalid {name}")))
+fn parse_firms_csv(input: &str) -> Result<Vec<FirmsDetection>, SourceError> {
+    let mut reader = csv::ReaderBuilder::new()
+        .flexible(true)
+        .from_reader(input.as_bytes());
+    let headers = reader
+        .headers()
+        .map_err(|e| SourceError::InvalidResponse(format!("invalid FIRMS CSV header: {e}")))?
+        .clone();
+    let index = |name: &str| headers.iter().position(|h| h == name);
+    let lat_i = index("latitude")
+        .ok_or_else(|| SourceError::InvalidResponse("FIRMS CSV omitted latitude".into()))?;
+    let lon_i = index("longitude")
+        .ok_or_else(|| SourceError::InvalidResponse("FIRMS CSV omitted longitude".into()))?;
+    let date_i = index("acq_date")
+        .ok_or_else(|| SourceError::InvalidResponse("FIRMS CSV omitted acq_date".into()))?;
+    let mut output = Vec::new();
+    for row in reader.records() {
+        let row = row
+            .map_err(|e| SourceError::InvalidResponse(format!("invalid FIRMS CSV record: {e}")))?;
+        let field = |name: &str| index(name).and_then(|i| row.get(i));
+        let required_number = |raw: Option<&str>, name: &str| -> Result<f64, SourceError> {
+            raw.and_then(|s| s.parse::<f64>().ok())
+                .filter(|v| v.is_finite())
+                .ok_or_else(|| {
+                    SourceError::InvalidResponse(format!("FIRMS record has invalid {name}"))
+                })
         };
-        let optional_number=|name:&str|->Result<Option<f64>,SourceError>{
-            match field(name){None|Some("")=>Ok(None),Some(raw)=>raw.parse::<f64>().ok().filter(|v|v.is_finite()).map(Some)
-                .ok_or_else(||SourceError::InvalidResponse(format!("FIRMS record has invalid {name}")))}
+        let optional_number = |name: &str| -> Result<Option<f64>, SourceError> {
+            match field(name) {
+                None | Some("") => Ok(None),
+                Some(raw) => raw
+                    .parse::<f64>()
+                    .ok()
+                    .filter(|v| v.is_finite())
+                    .map(Some)
+                    .ok_or_else(|| {
+                        SourceError::InvalidResponse(format!("FIRMS record has invalid {name}"))
+                    }),
+            }
         };
-        let latitude=required_number(row.get(lat_i),"latitude")?;
-        let longitude=required_number(row.get(lon_i),"longitude")?;
-        if !(-90.0..=90.0).contains(&latitude)||!(-180.0..=180.0).contains(&longitude){
-            return Err(SourceError::InvalidResponse("FIRMS coordinates outside WGS84 bounds".into()));
+        let latitude = required_number(row.get(lat_i), "latitude")?;
+        let longitude = required_number(row.get(lon_i), "longitude")?;
+        if !(-90.0..=90.0).contains(&latitude) || !(-180.0..=180.0).contains(&longitude) {
+            return Err(SourceError::InvalidResponse(
+                "FIRMS coordinates outside WGS84 bounds".into(),
+            ));
         }
-        let acquisition_date=row.get(date_i).filter(|v|valid_date(v))
-            .ok_or_else(||SourceError::InvalidResponse("FIRMS record has invalid acq_date".into()))?.to_string();
-        let optional_text=|name:&str|field(name).filter(|v|!v.is_empty()).map(str::to_string);
-        output.push(FirmsDetection{
-            latitude,longitude,acquisition_date,acquisition_time_utc:optional_text("acq_time"),
-            satellite:optional_text("satellite"),instrument:optional_text("instrument"),
-            confidence:optional_text("confidence"),version:optional_text("version"),
-            frp_mw:optional_number("frp")?,brightness:optional_number("brightness")?,
-            bright_ti4:optional_number("bright_ti4")?,bright_ti5:optional_number("bright_ti5")?,
-            bright_t31:optional_number("bright_t31")?,daynight:optional_text("daynight"),
+        let acquisition_date = row
+            .get(date_i)
+            .filter(|v| valid_date(v))
+            .ok_or_else(|| {
+                SourceError::InvalidResponse("FIRMS record has invalid acq_date".into())
+            })?
+            .to_string();
+        let optional_text = |name: &str| field(name).filter(|v| !v.is_empty()).map(str::to_string);
+        output.push(FirmsDetection {
+            latitude,
+            longitude,
+            acquisition_date,
+            acquisition_time_utc: optional_text("acq_time"),
+            satellite: optional_text("satellite"),
+            instrument: optional_text("instrument"),
+            confidence: optional_text("confidence"),
+            version: optional_text("version"),
+            frp_mw: optional_number("frp")?,
+            brightness: optional_number("brightness")?,
+            bright_ti4: optional_number("bright_ti4")?,
+            bright_ti5: optional_number("bright_ti5")?,
+            bright_t31: optional_number("bright_t31")?,
+            daynight: optional_text("daynight"),
         });
     }
     Ok(output)
@@ -744,24 +862,59 @@ fn parse_firms_csv(input:&str)->Result<Vec<FirmsDetection>,SourceError>{
 #[cfg(test)]
 mod firms_tests {
     use super::*;
-    const VIIRS:&str="latitude,longitude,bright_ti4,scan,track,acq_date,acq_time,satellite,instrument,confidence,version,bright_ti5,frp,daynight\n28.39531,68.63833,348.49,0.49,0.40,2025-06-06,1427,N20,VIIRS,n,2.0SP,307.14,10.68,D\n";
-    const MODIS:&str="latitude,longitude,brightness,scan,track,acq_date,acq_time,satellite,instrument,confidence,version,bright_t31,frp,daynight\n28.39531,68.63833,341.40,1.03,1.02,2025-06-06,1427,Terra,MODIS,83,6.1SP,292.65,10.58,D\n";
-    fn query()->FirmsAreaQuery{FirmsAreaQuery{product:FirmsProduct::ViirsNoaa20Standard,bbox:FirmsBoundingBox{west:60.0,south:23.0,east:78.0,north:38.0},day_range:5,start_date:Some("2025-06-01".into())}}
-    #[test] fn validates_bounded_query(){
-        assert!(query().validate().is_ok());let mut q=query();q.day_range=6;assert!(q.validate().is_err());
-        let mut q=query();q.bbox.west=80.0;assert!(q.validate().is_err());
-        let mut q=query();q.start_date=Some("2025-02-30".into());assert!(q.validate().is_err());
+    const VIIRS: &str = "latitude,longitude,bright_ti4,scan,track,acq_date,acq_time,satellite,instrument,confidence,version,bright_ti5,frp,daynight\n28.39531,68.63833,348.49,0.49,0.40,2025-06-06,1427,N20,VIIRS,n,2.0SP,307.14,10.68,D\n";
+    const MODIS: &str = "latitude,longitude,brightness,scan,track,acq_date,acq_time,satellite,instrument,confidence,version,bright_t31,frp,daynight\n28.39531,68.63833,341.40,1.03,1.02,2025-06-06,1427,Terra,MODIS,83,6.1SP,292.65,10.58,D\n";
+    fn query() -> FirmsAreaQuery {
+        FirmsAreaQuery {
+            product: FirmsProduct::ViirsNoaa20Standard,
+            bbox: FirmsBoundingBox {
+                west: 60.0,
+                south: 23.0,
+                east: 78.0,
+                north: 38.0,
+            },
+            day_range: 5,
+            start_date: Some("2025-06-01".into()),
+        }
     }
-    #[test] fn parses_viirs_without_conflating_brightness(){
-        let d=parse_firms_csv(VIIRS).unwrap();assert_eq!(d.len(),1);assert_eq!(d[0].bright_ti4,Some(348.49));
-        assert_eq!(d[0].bright_ti5,Some(307.14));assert_eq!(d[0].brightness,None);assert_eq!(d[0].frp_mw,Some(10.68));
-        assert_eq!(d[0].confidence.as_deref(),Some("n"));
+    #[test]
+    fn validates_bounded_query() {
+        assert!(query().validate().is_ok());
+        let mut q = query();
+        q.day_range = 6;
+        assert!(q.validate().is_err());
+        let mut q = query();
+        q.bbox.west = 80.0;
+        assert!(q.validate().is_err());
+        let mut q = query();
+        q.start_date = Some("2025-02-30".into());
+        assert!(q.validate().is_err());
     }
-    #[test] fn parses_modis_sensor_specific_fields(){
-        let d=parse_firms_csv(MODIS).unwrap();assert_eq!(d[0].brightness,Some(341.40));
-        assert_eq!(d[0].bright_t31,Some(292.65));assert_eq!(d[0].bright_ti4,None);
-        assert_eq!(d[0].confidence.as_deref(),Some("83"));
+    #[test]
+    fn parses_viirs_without_conflating_brightness() {
+        let d = parse_firms_csv(VIIRS).unwrap();
+        assert_eq!(d.len(), 1);
+        assert_eq!(d[0].bright_ti4, Some(348.49));
+        assert_eq!(d[0].bright_ti5, Some(307.14));
+        assert_eq!(d[0].brightness, None);
+        assert_eq!(d[0].frp_mw, Some(10.68));
+        assert_eq!(d[0].confidence.as_deref(), Some("n"));
     }
-    #[test] fn rejects_bad_csv_schema(){assert!(parse_firms_csv("latitude,longitude\n1,2\n").is_err());assert!(parse_firms_csv("error\ninvalid key\n").is_err());}
-    #[test] fn rejects_invalid_map_key(){assert!(FirmsClient::new("key with spaces").is_err());}
+    #[test]
+    fn parses_modis_sensor_specific_fields() {
+        let d = parse_firms_csv(MODIS).unwrap();
+        assert_eq!(d[0].brightness, Some(341.40));
+        assert_eq!(d[0].bright_t31, Some(292.65));
+        assert_eq!(d[0].bright_ti4, None);
+        assert_eq!(d[0].confidence.as_deref(), Some("83"));
+    }
+    #[test]
+    fn rejects_bad_csv_schema() {
+        assert!(parse_firms_csv("latitude,longitude\n1,2\n").is_err());
+        assert!(parse_firms_csv("error\ninvalid key\n").is_err());
+    }
+    #[test]
+    fn rejects_invalid_map_key() {
+        assert!(FirmsClient::new("key with spaces").is_err());
+    }
 }
