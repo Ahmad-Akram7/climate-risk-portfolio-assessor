@@ -27,7 +27,8 @@
 - [ ] API, user interface, authentication, tenant isolation, durable storage and exports.
 - [ ] Hugging Face Docker Space deployment.
 - [ ] Tauri desktop shell after the web workflow stabilizes.
-- [ ] Whole-repository Ponytail audit and fix all release-blocking findings.
+- [x] Ponytail audit completed; release blockers are documented in docs/PONYTAIL_AUDIT.md.
+- [ ] Resolve all P0 production blockers listed in the audit.
 
 ## Release gates
 A green Rust CI run proves build and tested software behavior only. Production release also requires live-source integration, scientific validation, security review, load testing, deployment configuration, operational monitoring, backup/restore and user acceptance. No unsupported hazard loss or future probability is to be exposed as validated.

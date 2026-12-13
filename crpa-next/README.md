@@ -20,7 +20,7 @@ This workspace is proprietary under the repository-level `LICENSE`. Its Cargo pa
 - MCD64A1 Collection 6.1 annual burned-area QA/classification core.
 - Explicit distinction between complete observations, incomplete years and water.
 
-The MCD64A1 core does not yet download Earthdata granules or decode HDF-EOS. GIS, flood, vulnerability, API, UI and deployment work remain incomplete. See the implementation plan and the MCD64A1 method note for release blockers and observation rules.
+The MCD64A1 core does not yet download Earthdata granules or decode HDF-EOS. GIS, flood, vulnerability, API, UI and deployment work remain incomplete. See the implementation plan, the Ponytail audit and the MCD64A1 method note for release blockers and observation rules.
 
 ## Local development
 Requires a stable Rust toolchain.
