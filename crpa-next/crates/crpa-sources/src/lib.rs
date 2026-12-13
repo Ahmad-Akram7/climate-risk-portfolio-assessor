@@ -985,7 +985,6 @@ mod firms_tests {
     }
 }
 
-
 #[cfg(test)]
 mod shared_error_tests {
     use super::*;

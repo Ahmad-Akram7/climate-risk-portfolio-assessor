@@ -126,7 +126,9 @@ pub fn classify_mcd64a1_year(
         }
         // QA bit 4 is reserved and specified as zero by the product guide.
         if observation.qa & 0b0001_0000 != 0 {
-            return Err(Mcd64Error::ReservedQaBitSet { month: observation.month });
+            return Err(Mcd64Error::ReservedQaBitSet {
+                month: observation.month,
+            });
         }
     }
 
@@ -281,7 +283,10 @@ impl std::fmt::Display for Mcd64Error {
                 write!(f, "inconsistent unmapped-pixel flags in month {month}")
             }
             Self::SpecialConditionOnNonUnburned { month } => {
-                write!(f, "special-condition code on non-unburned pixel in month {month}")
+                write!(
+                    f,
+                    "special-condition code on non-unburned pixel in month {month}"
+                )
             }
             Self::BurnDateOutsideMonth { month, day_of_year } => {
                 write!(f, "burn day {day_of_year} is outside month {month}")
@@ -351,7 +356,9 @@ mod tests {
             AnnualBurnStatus::Incomplete
         );
         assert_eq!(
-            classify_mcd64a1_year(2026, &year(2026)[..10]).unwrap().status,
+            classify_mcd64a1_year(2026, &year(2026)[..10])
+                .unwrap()
+                .status,
             AnnualBurnStatus::Incomplete
         );
         assert_eq!(
