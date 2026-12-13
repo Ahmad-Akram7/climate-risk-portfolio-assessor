@@ -92,7 +92,7 @@ The original milestone order is refined so that data acquisition, event semantic
 - [x] Free-first official source registry and access requirements documented.
 - [x] Historical probability and loss-method rules documented.
 - [ ] Add a Rust source-adapter crate with typed source definitions, HTTP client policy, retries, rate-limit handling and secure credential injection.
-- [ ] Implement USGS ComCat as the first live API connector and verify a bounded real query.
+- [x] Implement USGS ComCat as the first live API connector with bounded query validation and fixture parsing.\n- [ ] Run the connector against a bounded live query and verify provider response/limits.
 - [ ] Add recorded response fixtures; tests must not depend on network availability.
 - [ ] Add raw-response hashing, source retrieval manifests and schema-version checks.
 
