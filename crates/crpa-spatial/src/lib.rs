@@ -240,12 +240,227 @@ impl RasterGrid {
     }
 }
 
+
+/// A polygon feature parsed from RFC 7946 GeoJSON.
+/// Coordinates are longitude/latitude pairs; the first ring is the exterior and
+/// subsequent rings are interior holes. MultiPolygons retain each component.
+#[derive(Debug, Clone, PartialEq)]
+pub struct PolygonFeature {
+    /// Stable feature identifier from the source GeoJSON.
+    pub id: String,
+    /// Polygon components; each component contains exterior then interior rings.
+    pub polygons: Vec<Vec<Vec<[f64; 2]>>>,
+    /// Original GeoJSON properties, retained without lossy coercion.
+    pub properties: serde_json::Map<String, serde_json::Value>,
+}
+
+/// One point-to-polygon spatial relation. A point may be assigned to multiple
+/// polygons when source polygons overlap or share a boundary.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct PointPolygonAssignment {
+    /// Point feature identifier.
+    pub point_id: String,
+    /// Polygon feature identifier.
+    pub polygon_id: String,
+}
+
+/// Parse a GeoJSON FeatureCollection containing Polygon or MultiPolygon features.
+/// RFC 7946 coordinates are interpreted as WGS84 longitude/latitude; non-4326
+/// declarations, missing IDs, duplicate IDs, invalid rings, and other geometry
+/// types are rejected.
+pub fn parse_geojson_polygons(
+    input: &str,
+    declared_crs: &Crs,
+) -> Result<Vec<PolygonFeature>, SpatialError> {
+    if declared_crs != &Crs::wgs84() {
+        return Err(SpatialError::Crs(format!(
+            "GeoJSON RFC 7946 coordinates must be EPSG:4326; received {}",
+            declared_crs.identifier()
+        )));
+    }
+    let geojson: GeoJson = input.parse::<GeoJson>()
+        .map_err(|e| SpatialError::GeoJson(e.to_string()))?;
+    let collection = match geojson {
+        GeoJson::FeatureCollection(fc) => fc,
+        _ => return Err(SpatialError::GeoJson("expected a FeatureCollection".into())),
+    };
+    let mut seen = HashSet::new();
+    let mut output = Vec::with_capacity(collection.features.len());
+    for (index, feature) in collection.features.into_iter().enumerate() {
+        let id = feature.id.map(|v| match v {
+            geojson::feature::Id::String(s) => s,
+            geojson::feature::Id::Number(n) => n.to_string(),
+        }).ok_or_else(|| SpatialError::GeoJson(format!(
+            "feature at index {index} has no explicit id"
+        )))?;
+        if !seen.insert(id.clone()) { return Err(SpatialError::DuplicateId(id)); }
+        let geometry = feature.geometry.ok_or_else(|| SpatialError::GeoJson(format!(
+            "feature {id} has no geometry"
+        )))?;
+        let polygons = match geometry.value {
+            Value::Polygon(rings) => vec![rings],
+            Value::MultiPolygon(polygons) => polygons,
+            _ => return Err(SpatialError::GeoJson(format!(
+                "feature {id} must have Polygon or MultiPolygon geometry"
+            ))),
+        };
+        if polygons.is_empty() {
+            return Err(SpatialError::GeoJson(format!("feature {id} has empty polygon geometry")));
+        }
+        let mut validated = Vec::with_capacity(polygons.len());
+        for (polygon_index, rings) in polygons.into_iter().enumerate() {
+            if rings.is_empty() {
+                return Err(SpatialError::GeoJson(format!(
+                    "feature {id} polygon {polygon_index} has no exterior ring"
+                )));
+            }
+            let mut validated_rings = Vec::with_capacity(rings.len());
+            for (ring_index, ring) in rings.into_iter().enumerate() {
+                if ring.len() < 4 || ring.first() != ring.last() {
+                    return Err(SpatialError::GeoJson(format!(
+                        "feature {id} polygon {polygon_index} ring {ring_index} must be closed and contain at least four positions"
+                    )));
+                }
+                let mut positions = Vec::with_capacity(ring.len());
+                for coordinate in ring {
+                    if coordinate.len() < 2
+                        || !coordinate[0].is_finite()
+                        || !coordinate[1].is_finite()
+                        || !(-180.0..=180.0).contains(&coordinate[0])
+                        || !(-90.0..=90.0).contains(&coordinate[1])
+                    {
+                        return Err(SpatialError::Coordinate(format!(
+                            "feature {id} polygon {polygon_index} ring {ring_index} contains an invalid WGS84 position"
+                        )));
+                    }
+                    positions.push([coordinate[0], coordinate[1]]);
+                }
+                validated_rings.push(positions);
+            }
+            validated.push(validated_rings);
+        }
+        output.push(PolygonFeature {
+            id,
+            polygons: validated,
+            properties: feature.properties.unwrap_or_default(),
+        });
+    }
+    Ok(output)
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum RingLocation { Outside, Inside, Boundary }
+
+/// Point-in-ring test with an inclusive boundary tolerance in coordinate units.
+/// The tolerance is deliberately small and documented; this is a planar lon/lat
+/// overlay, not a geodesic topology engine.
+fn locate_in_ring(point: [f64; 2], ring: &[[f64; 2]]) -> RingLocation {
+    const EPS: f64 = 1.0e-12;
+    let mut inside = false;
+    for index in 0..ring.len() - 1 {
+        let a = ring[index];
+        let b = ring[index + 1];
+        let cross = (point[1] - a[1]) * (b[0] - a[0])
+            - (point[0] - a[0]) * (b[1] - a[1]);
+        let dot = (point[0] - a[0]) * (b[0] - a[0])
+            + (point[1] - a[1]) * (b[1] - a[1]);
+        let length_sq = (b[0] - a[0]).powi(2) + (b[1] - a[1]).powi(2);
+        if cross.abs() <= EPS && dot >= -EPS && dot <= length_sq + EPS {
+            return RingLocation::Boundary;
+        }
+        let intersects = (a[1] > point[1]) != (b[1] > point[1])
+            && point[0] < (b[0] - a[0]) * (point[1] - a[1])
+                / (b[1] - a[1]) + a[0];
+        if intersects { inside = !inside; }
+    }
+    if inside { RingLocation::Inside } else { RingLocation::Outside }
+}
+
+fn point_in_polygon_component(point: [f64; 2], rings: &[Vec<[f64; 2]>]) -> bool {
+    let Some(exterior) = rings.first() else { return false; };
+    if locate_in_ring(point, exterior) == RingLocation::Outside { return false; }
+    for hole in rings.iter().skip(1) {
+        match locate_in_ring(point, hole) {
+            RingLocation::Inside => return false,
+            // The hole boundary is also a boundary of the polygon surface.
+            RingLocation::Boundary | RingLocation::Outside => {}
+        }
+    }
+    true
+}
+
+/// Assign WGS84 point features to all containing polygon features.
+/// Results preserve point order and polygon order, making the output deterministic.
+/// Exterior and hole boundaries are inclusive; points strictly inside a hole are
+/// excluded. Overlapping polygons intentionally produce multiple assignments.
+/// This is a planar longitude/latitude overlay suitable for local/regional datasets;
+/// use a projected, topology-aware workflow for large-area or antimeridian-crossing data.
+pub fn overlay_points_on_polygons(
+    points: &[PointFeature],
+    polygons: &[PolygonFeature],
+) -> Vec<PointPolygonAssignment> {
+    let mut assignments = Vec::new();
+    for point in points {
+        let coordinate = [point.point.longitude, point.point.latitude];
+        for polygon in polygons {
+            if polygon.polygons.iter().any(|component| {
+                point_in_polygon_component(coordinate, component)
+            }) {
+                assignments.push(PointPolygonAssignment {
+                    point_id: point.id.clone(),
+                    polygon_id: polygon.id.clone(),
+                });
+            }
+        }
+    }
+    assignments
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
     fn feature(id: &str, lon: f64, lat: f64) -> PointFeature {
         PointFeature { id: id.into(), point: GeoPoint::new(lat, lon).unwrap(), properties: serde_json::Map::new() }
     }
+
+    #[test]
+    fn parses_polygon_and_assigns_points_with_hole_semantics() {
+        let json = r#"{"type":"FeatureCollection","features":[
+          {"type":"Feature","id":"zone-1","properties":{"name":"Zone 1"},"geometry":{"type":"Polygon","coordinates":[
+            [[72.0,33.0],[74.0,33.0],[74.0,35.0],[72.0,35.0],[72.0,33.0]],
+            [[72.5,33.5],[73.5,33.5],[73.5,34.5],[72.5,34.5],[72.5,33.5]]
+          ]}},
+          {"type":"Feature","id":"zone-2","properties":{},"geometry":{"type":"MultiPolygon","coordinates":[
+            [[[73.0,33.0],[75.0,33.0],[75.0,35.0],[73.0,35.0],[73.0,33.0]]]
+          ]}}
+        ]}"#;
+        let polygons = parse_geojson_polygons(json, &Crs::wgs84()).unwrap();
+        let points = vec![
+            feature("inside", 72.25, 34.0),
+            feature("hole", 73.0, 34.0),
+            feature("edge", 72.0, 34.0),
+            feature("overlap", 73.75, 34.75),
+        ];
+        let joined = overlay_points_on_polygons(&points, &polygons);
+        assert_eq!(joined, vec![
+            PointPolygonAssignment { point_id:"inside".into(), polygon_id:"zone-1".into() },
+            PointPolygonAssignment { point_id:"edge".into(), polygon_id:"zone-1".into() },
+            PointPolygonAssignment { point_id:"overlap".into(), polygon_id:"zone-1".into() },
+            PointPolygonAssignment { point_id:"overlap".into(), polygon_id:"zone-2".into() },
+        ]);
+    }
+
+    #[test]
+    fn polygon_parser_rejects_open_rings_and_duplicate_ids() {
+        let open = r#"{"type":"FeatureCollection","features":[{"type":"Feature","id":"x","properties":{},"geometry":{"type":"Polygon","coordinates":[[[0,0],[1,0],[1,1],[0,1]]]}}]}"#;
+        assert!(parse_geojson_polygons(open, &Crs::wgs84()).is_err());
+        let duplicate = r#"{"type":"FeatureCollection","features":[
+          {"type":"Feature","id":"x","properties":{},"geometry":{"type":"Polygon","coordinates":[[[0,0],[1,0],[1,1],[0,1],[0,0]]]}},
+          {"type":"Feature","id":"x","properties":{},"geometry":{"type":"Polygon","coordinates":[[[2,2],[3,2],[3,3],[2,3],[2,2]]]}}
+        ]}"#;
+        assert!(matches!(parse_geojson_polygons(duplicate, &Crs::wgs84()), Err(SpatialError::DuplicateId(_))));
+    }
+
     #[test]
     fn rejects_non_4326_geojson_crs() {
         assert!(parse_geojson_points("{\"type\":\"FeatureCollection\",\"features\":[]}", &Crs { authority:"EPSG".into(), code:3857, axis_contract:"metres".into() }).is_err());
