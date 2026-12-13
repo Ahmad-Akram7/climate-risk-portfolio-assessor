@@ -1,6 +1,6 @@
 [workspace]
 resolver = "2"
-members = ["crates/crpa-domain", "crates/crpa-ingestion"]
+members = ["crates/crpa-domain", "crates/crpa-ingestion", "crates/crpa-spatial"]
 default-members = ["crates/crpa-domain"]
 
 [workspace.package]
