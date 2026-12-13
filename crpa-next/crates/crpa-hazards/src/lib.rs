@@ -35,13 +35,29 @@ pub struct AnnualPixelSummary {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub struct AnnualBurnHistory {
-    pub complete_years: u32,
-    pub burned_years: u32,
-    pub incomplete_years: u32,
-    pub water_years: u32,
+    complete_years: u32,
+    burned_years: u32,
+    incomplete_years: u32,
+    water_years: u32,
 }
 
 impl AnnualBurnHistory {
+    pub fn complete_years(self) -> u32 {
+        self.complete_years
+    }
+
+    pub fn burned_years(self) -> u32 {
+        self.burned_years
+    }
+
+    pub fn incomplete_years(self) -> u32 {
+        self.incomplete_years
+    }
+
+    pub fn water_years(self) -> u32 {
+        self.water_years
+    }
+
     pub fn from_summaries(summaries: &[AnnualPixelSummary]) -> Result<Self, Mcd64Error> {
         let mut years = HashSet::with_capacity(summaries.len());
         let mut result = Self::default();
@@ -71,7 +87,7 @@ impl AnnualBurnHistory {
 }
 
 fn validate_summary(summary: &AnnualPixelSummary) -> Result<(), Mcd64Error> {
-    if summary.valid_months > 12 || summary.burned_months > 12 {
+    if summary.year == 0 || summary.valid_months > 12 || summary.burned_months > 12 {
         return Err(Mcd64Error::InvalidAnnualSummary(summary.year));
     }
     let valid = summary.valid_months;
@@ -422,10 +438,10 @@ mod tests {
         };
         let history =
             AnnualBurnHistory::from_summaries(&[burned, water, incomplete, unburned]).unwrap();
-        assert_eq!(history.complete_years, 2);
-        assert_eq!(history.burned_years, 1);
-        assert_eq!(history.incomplete_years, 1);
-        assert_eq!(history.water_years, 1);
+        assert_eq!(history.complete_years(), 2);
+        assert_eq!(history.burned_years(), 1);
+        assert_eq!(history.incomplete_years(), 1);
+        assert_eq!(history.water_years(), 1);
         assert_eq!(history.observed_burned_year_fraction(), Some(0.5));
     }
 
@@ -518,6 +534,13 @@ mod tests {
             classify_mcd64a1_year(2024, &water).unwrap().status,
             AnnualBurnStatus::Water
         );
+    }
+
+    #[test]
+    fn empty_history_has_no_frequency() {
+        let history = AnnualBurnHistory::default();
+        assert_eq!(history.complete_years(), 0);
+        assert_eq!(history.observed_burned_year_fraction(), None);
     }
 
     #[test]
