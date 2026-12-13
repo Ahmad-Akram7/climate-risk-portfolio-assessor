@@ -3,13 +3,17 @@
 ## Completed in this run
 - [x] NASA FIRMS bounded area API adapter with runtime-only MAP_KEY.
 - [x] MCD64A1 Collection 6.1 annual pixel QA/classification core.
-- [x] Strict 12-month completeness, land/water consistency, shortened-period and special-condition handling.
-- [x] Complete-year observed burned-year fraction; incomplete and water years excluded.
-- [x] Deterministic tests for leap years, day-of-year/month alignment, QA and missingness.
+- [x] Missing months and partial endpoint years represented as incomplete, never as unburned.
+- [x] QA bit 4 and reserved special-condition codes validated; bit 3 relabel flag preserved as non-invalidating.
+- [x] Annual summary invariants validated before observed frequency aggregation.
+- [x] NASA POWER response dates and value types validated.
+- [x] Source query error messages made provider-neutral.
+- [x] CI formatting check now checks committed source instead of formatting the working tree first.
 
 ## Remaining MCD64A1 integration
 - [ ] Earthdata/LP DAAC granule discovery and authenticated download.
 - [ ] HDF-EOS subdataset selection and GDAL-backed raster decoding.
+- [ ] Validate filename day-of-year against official month-start values.
 - [ ] Tile mosaicking, pixel-grid alignment and spatial aggregation.
 - [ ] Live authenticated acquisition test using a user-provided Earthdata token (never commit credentials).
 - [ ] Independent burned-area detection/coverage QA against reference data.

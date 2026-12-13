@@ -570,11 +570,15 @@ fn parse_power_series(
         let numeric = match value {
             serde_json::Value::Null => None,
             serde_json::Value::Number(number) => Some(number.as_f64().ok_or_else(|| {
-                SourceError::InvalidResponse(format!("NASA POWER returned a non-numeric value for {parameter}"))
+                SourceError::InvalidResponse(format!(
+                    "NASA POWER returned a non-numeric value for {parameter}"
+                ))
             })?),
-            _ => return Err(SourceError::InvalidResponse(format!(
-                "NASA POWER returned a non-numeric value for {parameter}"
-            ))),
+            _ => {
+                return Err(SourceError::InvalidResponse(format!(
+                    "NASA POWER returned a non-numeric value for {parameter}"
+                )));
+            }
         };
         let cleaned = numeric.filter(|v| v.is_finite() && fill_value != Some(*v) && *v != -999.0);
         series.insert(date.clone(), cleaned);
