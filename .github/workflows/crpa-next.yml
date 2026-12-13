@@ -33,7 +33,7 @@ jobs:
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add crpa-next
+          git add .
           if ! git diff --cached --quiet; then
             git commit -m "Format CRPA Next Rust workspace [skip ci]"
             git push origin HEAD:crpa-next
