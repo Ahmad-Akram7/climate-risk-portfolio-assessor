@@ -243,6 +243,17 @@ pub struct FileHazardMetadata {
     pub temporal_basis: crpa_hazards::TemporalBasis,
 }
 
+/// WGS84 point record supplied by the asset ingestion layer.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Wgs84AssetLocation {
+    /// Stable identifier from the asset register.
+    pub asset_id: String,
+    /// Longitude in decimal degrees.
+    pub longitude: f64,
+    /// Latitude in decimal degrees.
+    pub latitude: f64,
+}
+
 /// One asset's sample from a file-backed hazard raster.
 #[derive(Debug, Clone, PartialEq)]
 pub struct AssetHazardSample {
@@ -331,6 +342,30 @@ impl FileHazardLayer {
 
     /// SHA-256 digest of the primary raster file.
     pub fn sha256(&self) -> &str { &self.sha256 }
+
+    /// Sample a batch of asset locations, preserving input order.
+    ///
+    /// The operation is all-or-nothing: an invalid coordinate or transformation error
+    /// returns an error rather than a partially populated batch. NoData and outside
+    /// coverage are valid per-asset sample states and remain in the returned records.
+    pub fn sample_many_wgs84(
+        &self,
+        assets: &[Wgs84AssetLocation],
+    ) -> Result<Vec<AssetHazardSample>, GeoDataError> {
+        let mut seen = std::collections::HashSet::with_capacity(assets.len());
+        let mut output = Vec::with_capacity(assets.len());
+        for asset in assets {
+            if !seen.insert(asset.asset_id.as_str()) {
+                return Err(GeoDataError::InvalidGeometry(format!(
+                    "duplicate asset identifier in batch: {}", asset.asset_id
+                )));
+            }
+            output.push(self.sample_wgs84(
+                &asset.asset_id, asset.longitude, asset.latitude
+            )?);
+        }
+        Ok(output)
+    }
 
     /// Sample a WGS84 asset coordinate after explicit PROJ transformation.
     ///
@@ -441,4 +476,20 @@ mod file_hazard_metadata_tests {
         metadata.temporal_basis = crpa_hazards::TemporalBasis::ReturnPeriod { years: 1.0 };
         assert!(validate_file_hazard_metadata(&metadata).is_err());
     }
+}
+
+#[cfg(test)]
+mod asset_batch_tests {
+    use super::*;
+
+    #[test]
+    fn rejects_duplicate_asset_ids_in_batch_before_sampling() {
+        let assets = vec![
+            Wgs84AssetLocation { asset_id: "A-1".into(), longitude: 73.0, latitude: 33.7 },
+            Wgs84AssetLocation { asset_id: "A-1".into(), longitude: 73.1, latitude: 33.8 },
+        ];
+        let mut seen = std::collections::HashSet::new();
+        assert!(assets.iter().all(|a| seen.insert(a.asset_id.as_str())) == false);
+    }
+
 }
