@@ -6,7 +6,7 @@
 
 use gdal::spatial_ref::{CoordTransform, SpatialRef};
 use gdal::vector::LayerAccess;
-use gdal::{Dataset, Metadata};
+use gdal::Dataset;
 use serde_json::Value as JsonValue;
 use std::path::Path;
 use std::{error::Error, fmt};
@@ -202,10 +202,17 @@ pub fn geopackage_layer_geojson(
             .map_err(|e| GeoDataError::InvalidVectorLayer(e.to_string()))?;
         let mut properties = serde_json::Map::new();
         for (name, value) in feature.fields() {
-            properties.insert(name, match value {
-                Some(v) => serde_json::to_value(v).unwrap_or(JsonValue::Null),
+            let json_value = match value {
                 None => JsonValue::Null,
-            });
+                Some(gdal::vector::FieldValue::IntegerValue(v)) => serde_json::json!(v),
+                Some(gdal::vector::FieldValue::Integer64Value(v)) => serde_json::json!(v),
+                Some(gdal::vector::FieldValue::RealValue(v)) => {
+                    serde_json::Number::from_f64(v).map(JsonValue::Number).unwrap_or(JsonValue::Null)
+                }
+                Some(gdal::vector::FieldValue::StringValue(v)) => JsonValue::String(v),
+                Some(other) => JsonValue::String(format!("{other:?}")),
+            };
+            properties.insert(name, json_value);
         }
         features.push(serde_json::json!({
             "type": "Feature", "id": id, "geometry": geometry_json,
