@@ -1,0 +1,33 @@
+name: One-time Rust format repair
+
+on:
+  push:
+    branches: [crpa-next]
+    paths:
+      - "crpa-next/**"
+
+permissions:
+  contents: write
+
+jobs:
+  format:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: crpa-next
+          fetch-depth: 0
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt
+      - name: Format Rust workspace
+        run: cd crpa-next && cargo fmt --all
+      - name: Commit formatting
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add crpa-next
+          if ! git diff --cached --quiet; then
+            git commit -m "Apply rustfmt to NASA FIRMS connector"
+            git push origin HEAD:crpa-next
+          fi
