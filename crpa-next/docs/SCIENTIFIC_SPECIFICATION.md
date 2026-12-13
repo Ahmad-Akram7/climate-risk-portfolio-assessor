@@ -107,3 +107,20 @@ The first product slice is a flood-screening workflow: import asset CSV; validat
 - Never report AAL from an incomplete curve as complete AAL.
 - Never merge hazard losses under independence without an explicit dependency assumption.
 - Never present demo or screening outputs as insurance-grade or regulatory-grade.
+
+
+## 11. Real-source and historical-evidence policy
+
+CRPA's default source strategy is free-first and global-capable, with Pakistan prioritised for local data enrichment. The candidate source registry is maintained in `docs/DATA_SOURCE_REGISTRY.md`; the statistical method and gating rules are in `docs/PROBABILITY_AND_LOSS_METHODS.md`.
+
+The engine distinguishes:
+- provider-supplied scenario probabilities / return periods;
+- empirical event rates from completeness-assessed event catalogues;
+- modelled extreme-value probabilities from historical time series;
+- hazard intensity observations;
+- conditional damage functions;
+- financial loss.
+
+No raw event count, satellite detection, forecast or scenario raster is automatically a probability. No probability is automatically a damage ratio. Each transformation must be an explicit, versioned method with tests, uncertainty and source provenance.
+
+The first vulnerability source to evaluate for flood screening is the public World Bank/JRC Global Flood Depth-Damage Functions database. It is not automatically calibrated for an individual asset or local building class. GEM/OpenQuake vulnerability functions are restricted to compatible seismic models and taxonomies. No generic loss curve may be applied across hazards.

@@ -82,3 +82,40 @@
 ## Release gates
 
 A release passes build, formatting, lint, unit, integration and golden tests. Scientific outputs additionally require data QA, model applicability and validation gates. Passing CI alone does not establish scientific validity.
+
+
+## Revised execution sequence — real-data-first
+
+The original milestone order is refined so that data acquisition, event semantics and source quality are implemented before vulnerability or loss estimation.
+
+### Milestone 2A — source registry and HTTP acquisition
+- [x] Free-first official source registry and access requirements documented.
+- [x] Historical probability and loss-method rules documented.
+- [ ] Add a Rust source-adapter crate with typed source definitions, HTTP client policy, retries, rate-limit handling and secure credential injection.
+- [ ] Implement USGS ComCat as the first live API connector and verify a bounded real query.
+- [ ] Add recorded response fixtures; tests must not depend on network availability.
+- [ ] Add raw-response hashing, source retrieval manifests and schema-version checks.
+
+### Milestone 2B — meteorological and hazard archives
+- [ ] Add ERA5 CDS request/download adapter with explicit account/terms prerequisites.
+- [ ] Add NOAA IBTrACS versioned archive downloader/parser and cyclone event declustering.
+- [ ] Add NASA FIRMS adapter using free user-supplied MAP_KEY.
+- [ ] Add MCD64A1 collection access and valid-observation-year accounting.
+- [ ] Add Copernicus GloFAS/GFM and JRC map catalogue integration.
+
+### Milestone 3 — observed hazard history and probability
+- [ ] Build a typed event catalogue with event identity, footprint, time, intensity, source and completeness metadata.
+- [ ] Implement event declustering and duplicate-source reconciliation.
+- [ ] Implement empirical event-rate estimates with completeness gates and interval estimates.
+- [ ] Implement annual maxima / POT extraction and extreme-value diagnostics for gridded time series.
+- [ ] Validate return-period/AEP semantics for each source before conversion.
+- [ ] Report stationarity, sample-size and observation-coverage limitations.
+
+### Milestone 4 — flood screening and vulnerability
+- [ ] Register World Bank/JRC global flood depth-damage database as screening-only.
+- [ ] Parse curve tables and maximum-damage values with exact taxonomy/geography.
+- [ ] Require asset archetype and replacement value before financial loss.
+- [ ] Keep wind/fire/heat financial loss disabled until compatible functions are sourced and evaluated.
+
+### Release rule
+A live API connector passing an HTTP test proves only that data can be retrieved. It does not validate hazard probability, vulnerability or loss. Each scientific output must pass its own data, applicability and validation gates.

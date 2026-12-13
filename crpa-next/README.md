@@ -24,3 +24,10 @@ Requires a stable Rust toolchain.
 Milestone 1 foundation is in progress. The initial code is not a complete risk product. No hazard dataset or vulnerability model is bundled or represented as validated.
 
 See docs/SCIENTIFIC_SPECIFICATION.md, docs/ARCHITECTURE.md, docs/DATA_GOVERNANCE.md and docs/IMPLEMENTATION_PLAN.md.
+
+
+## Real-data strategy
+
+CRPA Next is being developed as a free-first, real-source-driven risk engine. The candidate provider register, access requirements and limitations are documented in [DATA_SOURCE_REGISTRY.md](docs/DATA_SOURCE_REGISTRY.md). Historical probability estimation, extreme-value methods, damage-model applicability and output gates are specified in [PROBABILITY_AND_LOSS_METHODS.md](docs/PROBABILITY_AND_LOSS_METHODS.md).
+
+The source register is a researched plan, not a claim that live connectors or datasets are already installed. First live integration is planned for the public USGS ComCat API, followed by meteorological archives and flood/wildfire datasets. Probabilistic loss remains blocked until hazard-frequency evidence and compatible vulnerability data pass explicit validation.
