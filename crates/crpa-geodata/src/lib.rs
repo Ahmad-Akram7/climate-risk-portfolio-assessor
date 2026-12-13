@@ -484,12 +484,33 @@ mod asset_batch_tests {
 
     #[test]
     fn rejects_duplicate_asset_ids_in_batch_before_sampling() {
+        let metadata = FileHazardMetadata {
+            layer_id: "test".into(),
+            hazard: crpa_domain::Hazard::Flood,
+            measure: crpa_hazards::HazardMeasure::FloodDepth,
+            unit: "m".into(),
+            source_id: "test-source".into(),
+            dataset_version: "1".into(),
+            license: "unknown".into(),
+            temporal_basis: crpa_hazards::TemporalBasis::Static,
+        };
+        let layer = FileHazardLayer {
+            path: std::path::PathBuf::from("/path/that/must/not/be/opened.tif"),
+            band: 1,
+            raster: RasterMetadata {
+                width: 1, height: 1, band: 1, crs_wkt: "test".into(),
+                geotransform: [0.0, 1.0, 0.0, 0.0, 0.0, -1.0],
+                nodata: None, scale: None, offset: None, driver: "GTiff".into(),
+            },
+            metadata,
+            sha256: "test".into(),
+        };
         let assets = vec![
             Wgs84AssetLocation { asset_id: "A-1".into(), longitude: 73.0, latitude: 33.7 },
             Wgs84AssetLocation { asset_id: "A-1".into(), longitude: 73.1, latitude: 33.8 },
         ];
-        let mut seen = std::collections::HashSet::new();
-        assert!(assets.iter().all(|a| seen.insert(a.asset_id.as_str())) == false);
+        let result = layer.sample_many_wgs84(&assets);
+        assert!(matches!(result, Err(GeoDataError::InvalidGeometry(message)) if message.contains("duplicate")));
     }
 
 }
