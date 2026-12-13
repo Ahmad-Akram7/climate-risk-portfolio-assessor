@@ -255,7 +255,7 @@ pub enum SourceError {
 impl fmt::Display for SourceError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::InvalidQuery(message) => write!(f, "invalid ComCat query: {message}"),
+            Self::InvalidQuery(message) => write!(f, "invalid source query: {message}"),
             Self::Transport(message) => write!(f, "source transport error: {message}"),
             Self::HttpStatus {
                 status,
@@ -940,5 +940,17 @@ mod firms_tests {
     #[test]
     fn rejects_invalid_map_key() {
         assert!(FirmsClient::new("key with spaces").is_err());
+    }
+}
+
+
+#[cfg(test)]
+mod shared_error_tests {
+    use super::*;
+
+    #[test]
+    fn query_errors_are_provider_neutral() {
+        let error = SourceError::InvalidQuery("bad date".into());
+        assert_eq!(error.to_string(), "invalid source query: bad date");
     }
 }
