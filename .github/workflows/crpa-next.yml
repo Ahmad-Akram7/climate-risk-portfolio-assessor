@@ -19,13 +19,11 @@ jobs:
       run:
         working-directory: crpa-next
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - uses: dtolnay/rust-toolchain@stable
         with:
           components: rustfmt, clippy
-      - name: Format
-        run: cargo fmt --all
-      - name: Verify format
+      - name: Format check
         run: cargo fmt --all -- --check
       - name: Test
         run: cargo test --workspace
