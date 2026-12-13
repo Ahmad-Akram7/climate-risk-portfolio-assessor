@@ -221,3 +221,163 @@ pub fn geopackage_layer_geojson(
     }
     Ok(serde_json::json!({ "type": "FeatureCollection", "features": features }))
 }
+
+/// Interpretation metadata required before a raster can be used as a hazard layer.
+#[derive(Debug, Clone, PartialEq)]
+pub struct FileHazardMetadata {
+    /// Stable identifier for this configured layer.
+    pub layer_id: String,
+    /// Hazard family represented by the layer.
+    pub hazard: crpa_domain::Hazard,
+    /// Physical or statistical measure represented by the stored cells.
+    pub measure: crpa_hazards::HazardMeasure,
+    /// Unit represented by the stored cells; must match the measure's canonical unit.
+    pub unit: String,
+    /// Provider or dataset identifier.
+    pub source_id: String,
+    /// Dataset release or retrieval version.
+    pub dataset_version: String,
+    /// License identifier or explicit "unknown".
+    pub license: String,
+    /// Temporal interpretation; never inferred from a filename.
+    pub temporal_basis: crpa_hazards::TemporalBasis,
+}
+
+/// One asset's sample from a file-backed hazard raster.
+#[derive(Debug, Clone, PartialEq)]
+pub struct AssetHazardSample {
+    /// Stable asset identifier supplied by the caller.
+    pub asset_id: String,
+    /// Configured hazard layer identifier.
+    pub layer_id: String,
+    /// Hazard family.
+    pub hazard: crpa_domain::Hazard,
+    /// Intensity measure.
+    pub measure: crpa_hazards::HazardMeasure,
+    /// Declared unit.
+    pub unit: String,
+    /// Raster cell value in the source file's stored numeric representation.
+    pub sample: RasterSample,
+    /// X coordinate in the raster's native CRS.
+    pub raster_x: f64,
+    /// Y coordinate in the raster's native CRS.
+    pub raster_y: f64,
+    /// Temporal interpretation supplied by the layer manifest.
+    pub temporal_basis: crpa_hazards::TemporalBasis,
+    /// SHA-256 digest of the primary raster file.
+    pub primary_file_sha256: String,
+}
+
+/// Open a raster with explicit hazard interpretation and reproducible file provenance.
+///
+/// The layer's physical meaning is never inferred from filenames, band descriptions,
+/// or numeric ranges. The caller must declare hazard, measure, unit, source, version,
+/// license, and temporal basis. Values remain raw stored values: GDAL scale/offset are
+/// exposed in raster metadata and are not applied by this adapter.
+pub struct FileHazardLayer {
+    path: std::path::PathBuf,
+    band: usize,
+    raster: RasterMetadata,
+    metadata: FileHazardMetadata,
+    sha256: String,
+}
+impl FileHazardLayer {
+    /// Open and validate a file-backed hazard layer.
+    pub fn open(
+        path: impl AsRef<Path>,
+        band: usize,
+        metadata: FileHazardMetadata,
+    ) -> Result<Self, GeoDataError> {
+        if metadata.layer_id.trim().is_empty()
+            || metadata.source_id.trim().is_empty()
+            || metadata.dataset_version.trim().is_empty()
+            || metadata.license.trim().is_empty()
+        {
+            return Err(GeoDataError::InvalidGeometry("hazard layer provenance fields cannot be blank".into()));
+        }
+        if metadata.unit != metadata.measure.canonical_unit() {
+            return Err(GeoDataError::InvalidGeometry(format!(
+                "unit mismatch for {:?}: expected {}, received {}",
+                metadata.measure, metadata.measure.canonical_unit(), metadata.unit
+            )));
+        }
+        let raster = raster_metadata(&path, band)?;
+        let sha256 = sha256_file(&path)?;
+        Ok(Self {
+            path: path.as_ref().to_path_buf(),
+            band,
+            raster,
+            metadata,
+            sha256,
+        })
+    }
+
+    /// Raster metadata, including native CRS and un-applied scale/offset.
+    pub fn raster_metadata(&self) -> &RasterMetadata { &self.raster }
+
+    /// Explicit hazard interpretation and source metadata.
+    pub fn metadata(&self) -> &FileHazardMetadata { &self.metadata }
+
+    /// SHA-256 digest of the primary raster file.
+    pub fn sha256(&self) -> &str { &self.sha256 }
+
+    /// Sample a WGS84 asset coordinate after explicit PROJ transformation.
+    ///
+    /// Axis order is longitude/latitude at the input boundary. Sampling uses nearest
+    /// containing cell, not interpolation. NoData and outside coverage remain distinct.
+    pub fn sample_wgs84(
+        &self,
+        asset_id: &str,
+        longitude: f64,
+        latitude: f64,
+    ) -> Result<AssetHazardSample, GeoDataError> {
+        if asset_id.trim().is_empty() {
+            return Err(GeoDataError::InvalidGeometry("asset identifier cannot be blank".into()));
+        }
+        if !longitude.is_finite() || !latitude.is_finite()
+            || !(-180.0..=180.0).contains(&longitude)
+            || !(-90.0..=90.0).contains(&latitude)
+        {
+            return Err(GeoDataError::InvalidGeometry("invalid WGS84 longitude/latitude".into()));
+        }
+        let mut source = SpatialRef::from_epsg(4326)?;
+        source.set_axis_mapping_strategy(gdal::spatial_ref::AxisMappingStrategy::TraditionalGisOrder);
+        let mut target = SpatialRef::from_wkt(&self.raster.crs_wkt)?;
+        target.set_axis_mapping_strategy(gdal::spatial_ref::AxisMappingStrategy::TraditionalGisOrder);
+        let operation = CoordTransform::new(&source, &target)?;
+        let mut xs = [longitude];
+        let mut ys = [latitude];
+        let mut zs = [0.0];
+        operation.transform_coords(&mut xs, &mut ys, &mut zs)?;
+        if !xs[0].is_finite() || !ys[0].is_finite() {
+            return Err(GeoDataError::InvalidGeometry("PROJ returned a non-finite coordinate".into()));
+        }
+        let sample = sample_raster(&self.path, self.band, xs[0], ys[0])?;
+        Ok(AssetHazardSample {
+            asset_id: asset_id.into(),
+            layer_id: self.metadata.layer_id.clone(),
+            hazard: self.metadata.hazard,
+            measure: self.metadata.measure,
+            unit: self.metadata.unit.clone(),
+            sample,
+            raster_x: xs[0],
+            raster_y: ys[0],
+            temporal_basis: self.metadata.temporal_basis.clone(),
+            primary_file_sha256: self.sha256.clone(),
+        })
+    }
+}
+
+/// Calculate a streaming SHA-256 digest for a primary dataset file.
+pub fn sha256_file(path: impl AsRef<Path>) -> Result<String, GeoDataError> {
+    use std::io::Read;
+    let mut file = std::fs::File::open(path).map_err(|e| GeoDataError::Gdal(e.to_string()))?;
+    let mut hasher = sha2::Sha256::new();
+    let mut buffer = [0_u8; 1024 * 1024];
+    loop {
+        let count = file.read(&mut buffer).map_err(|e| GeoDataError::Gdal(e.to_string()))?;
+        if count == 0 { break; }
+        sha2::Digest::update(&mut hasher, &buffer[..count]);
+    }
+    Ok(format!("{:x}", sha2::Digest::finalize(hasher)))
+}
