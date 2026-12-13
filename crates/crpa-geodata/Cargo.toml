@@ -7,7 +7,7 @@ license.workspace = true
 rust-version.workspace = true
 
 [dependencies]
-gdal = "0.18"
+gdal = "0.19"
 serde_json = "1"
 crpa-spatial = { path = "../crpa-spatial" }
 
