@@ -1,7 +1,7 @@
 # Milestone 02 — Portfolio Ingestion and Spatial Contracts
 
 **Branch:** crpa-next  
-**Status:** Implemented; automated CI verification pending.
+**Status:** Implemented; Linux CI passed on the current branch head.
 
 ## Scope delivered
 
@@ -40,5 +40,5 @@ The source CRS must be declared by the caller. EPSG:4326 is currently supported.
 - [x] Optional-value handling and currency pairing.
 - [x] Row-level error reporting.
 - [x] Original input attributes retained.
-- [ ] CI tests and Clippy pass on the updated workspace.
+- [x] CI tests and Clippy pass on the updated workspace.
 - [ ] Windows 10 and Linux local build verification.
